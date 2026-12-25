@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { App } from '../App';
+
+describe('Make it POSSIBLE! Vision Board v2', () => {
+  it('opens dimmed, shows collapsed 3×3 size picker, journals a completed goal, and updates YEAR_LOG_2027.md', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Initial dimmed arrival curtain
+    expect(screen.getByText('Turn the lights on.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /turn lights on/i }));
+
+    // Renamed to Vision Board (never shows "Bingo")
+    expect(screen.getByDisplayValue('2027 Vision Board')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^bingo$/i })).not.toBeInTheDocument();
+
+    // Toggle Vision Board Dark Mode <-> Light Mode
+    await user.click(screen.getByRole('button', { name: /switch to dark mode/i }));
+    expect(document.documentElement.getAttribute('data-surface')).toBe('night');
+    await user.click(screen.getByRole('button', { name: /switch to light mode/i }));
+    expect(document.documentElement.getAttribute('data-surface')).toBe('newsprint');
+
+    // 4x4 & 5x5 are collapsed/hidden until size pill is clicked
+    expect(screen.queryByRole('button', { name: /4×4/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /5×5/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /change grid size/i }));
+    expect(screen.getByRole('button', { name: /4×4/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /change grid size/i }));
+
+    // Marking a goal Done opens the Completion Journal modal
+    await user.click(screen.getByRole('button', { name: /stamp read 12 books that move me complete/i }));
+    expect(screen.getByRole('dialog', { name: /goal completion journal/i })).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/completion journal reflection/i), 'Best quiet reading year ever.');
+    await user.click(screen.getByRole('button', { name: /save reflection/i }));
+
+    // Switch to Archive and verify YEAR_LOG_2027.md contains the reflection
+    await user.click(screen.getByRole('button', { name: /^archive$/i }));
+    expect(screen.getByRole('heading', { name: /YEAR_LOG_2027\.md/i })).toBeInTheDocument();
+    expect(screen.getAllByText(/Best quiet reading year ever\./i).length).toBeGreaterThan(0);
+  }, 15000);
+
+  it('uses Weekly habit tracker + empty dotted-grid Vision Board 2027 Mind Map and links to Archive log', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /turn lights on/i }));
+    await user.click(screen.getByRole('button', { name: /^weekly$/i }));
+
+    // Empty dotted-grid Mind Map centered on "Vision Board 2027"
+    expect(screen.getByDisplayValue('Vision Board 2027')).toBeInTheDocument();
+    // Old Canvas Note removed
+    expect(screen.queryByText(/Canvas Note ·/i)).not.toBeInTheDocument();
+
+    // Add "Health" word and pull out a reminder note
+    await user.click(screen.getByRole('button', { name: /^health$/i }));
+    expect(screen.getByDisplayValue('Health')).toBeInTheDocument();
+
+    // Click Today button on the first habit
+    const todayButtons = screen.getAllByRole('button', { name: /^today$/i });
+    await user.click(todayButtons[0]!);
+
+    // Check Weekly Page Guide opens cleanly
+    await user.click(screen.getByRole('button', { name: /how to use this weekly page/i }));
+    expect(screen.getByText(/How to use the Weekly Page/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /close page guide/i }));
+
+    // Switch to Archive and verify "Health" is in YEAR_LOG_2027.md
+    await user.click(screen.getByRole('button', { name: /^archive$/i }));
+    expect(screen.getAllByText(/Health/i).length).toBeGreaterThan(0);
+  }, 15000);
+});

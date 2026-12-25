@@ -1,0 +1,51 @@
+# Make it POSSIBLE! · Issue 2027 (v1.0.0)
+
+A calm, playful, local-first **2027 Vision Board Studio** designed as an editorial broadsheet × indie cutout zine, complete with procedural Web Audio Foley, optional ambient loops, and a living AI-ready `YEAR_LOG_2027.md` chronicle.
+
+**Zero accounts. Zero servers. Zero tracking.** Everything stays privately in your browser's IndexedDB.
+
+## Highlights
+
+### 1. Dimmed Arrival & Fairy String Lights
+- Every fresh visit opens gently dimmed with a **"Turn the lights on."** switch under unlit string lights — clicking it wakes Web Audio with a tactile switch sound and illuminates the full-width bulbs across both **Vision Board** and **Weekly**.
+- Toggle lights on/off anytime from the top bar lightbulb button.
+
+### 2. 2027 Vision Board (`Vision Board` tab)
+- **Light & Dark Mode:** Dedicated **`Dark` / `Light`** button right on the Vision Board header switches the entire card, tiles, flip-backs, borders, filter chips, progress bar, and all text colors cleanly (synced with the top **Palette** menu: *Newsprint*, *Riso Mint*, *Butter Zine*, *Night Issue*).
+- **Collapsed Grid Size Picker:** Defaults to a focused **`3×3`** grid (9 goals); **`4×4`** and **`5×5`** stay hidden inside the compact size dropdown until you want to expand.
+- **Photo-Flip Goal Cards:** Drop, upload, or drag a JPEG/PNG/WebP image onto any square (EXIF stripped via Canvas compression, SVG blocked). Use the **`Move`** icon to **drag-to-frame** which part of the picture shows and zoom **`−` / `+`** (`1×`–`2.4×`).
+- **3D Flip Back:** Edit goal title, write what the picture means, tag to **Mind-Map Words**, switch badge style (`DONE ✓` / `YAY! ★`), and edit completion reflections.
+- **Year-End Review Mode:** Toggle **`Year-End Review`** at the end of 2027 to mark every goal **Done** (**green overlay**) or **Did not do** (**red overlay**) with a stacked green/red progress bar.
+- **Completion Journaling Prompt:** Marking a goal **Done** opens a gentle, skippable reflection modal with rotating prompts (`↻ New prompt`) saved on the card back and logged into `YEAR_LOG_2027.md`.
+
+### 3. Weekly Check-In & Dotted-Grid Mind Map (`Weekly` tab)
+- **Tactile Habit Tracker (`Sunday Ritual Sheet`):** Real Mon–Sun date tiles highlighting today, 1-click **`Today`** check-in button, gentle weekly targets (`1×`–`7×/wk`), Word-linked color badges, inline editing, and a **Two-Line Reflection** card (*One focus* + *One small win*).
+- **Empty Dotted-Grid `Vision Board 2027` Mind Map:** Start clean around the center **`Vision Board 2027`** anchor, drop in life-area Words (**`+ Health`**, **`+ Wealth`**, **`+ Relationship`**, **`+ Creativity`**, or custom words), drag freely, resize with **`−` / `+`** or the **`↘`** corner handle (`0.7×`–`2.0×`), pull curved pluckable strings out to **"things to keep in mind"** notes, and click **`X goals`** to jump straight to tagged Vision Board photos.
+
+### 4. Archive & Living `YEAR_LOG_2027.md` (`Archive` tab)
+- **Auto-Updated Markdown Year Log:** Captures Mind-Map Words, reminder notes, relationships graph, Vision Board goals + statuses + photo flags + meanings + completion journal reflections, Weekly habits/reflections, and a debounced chronological activity log.
+- **`Copy .md`**, **`Copy + AI Summary Prompt`**, and **`Download .md`** work in every browser.
+- **Optional File Auto-Sync (Chrome / Edge):** Link a local `.md` file via the File System Access API for automatic on-disk writes (~1.2s debounce).
+- **Seasonal Snapshots, Printable Poster PNG (`A4` / `US Letter`) & Full `.mip2027.json` Backup Export/Import** (with embedded compressed media and storage quota readout).
+
+### 5. Time Capsule, Page Guide & Foley Audio
+- **Perforated `DO NOT PEEK` Time Capsule Letter:** Seal a letter to Dec 31, 2027 with live countdown and gentle tear-strip early open. While sealed, its body text is **never** included in `YEAR_LOG_2027.md`.
+- **Context-Aware `? Guide` Button:** Available on every tab (and directly inside the Weekly Check-In header).
+- **Procedural Foley & Ambience Studio:** 24+ organic Web Audio sounds with micro-pitch variance and stereo panning, plus optional **Hearth**, **Rain**, and **Vinyl** ambient loops.
+
+## Commands
+```bash
+npm install
+npm run dev
+npm run typecheck
+npm run lint
+npm run test
+npm run build
+```
+
+## Notes & Known Limitations
+- **Local-only storage:** All data lives in IndexedDB (`mip2027:*`). Use **Archive → Export Backup** periodically so you keep a portable copy.
+- **File auto-sync:** Silent writes to disk require Chrome or Edge (File System Access API) and may ask to reconnect after reloading the browser.
+- **iOS Silent Mode:** The hardware Silent switch mutes Web Audio by default on iOS Safari.
+- **Time Capsule date lock:** Uses your local device clock as a mindful ritual (not cryptographic encryption).
+- **Poster export memory:** `A4`/`Letter` renders at `300 DPI` with an automatic `150 DPI` fallback on memory-constrained devices.
