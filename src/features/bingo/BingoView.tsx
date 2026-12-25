@@ -660,8 +660,20 @@ export function BingoView({
                                 </span>
                               </div>
                             ) : (
-                              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#231942]/88 via-[#231942]/45 to-transparent p-2 pt-6">
-                                <p className="text-xs font-bold text-white leading-tight line-clamp-2 drop-shadow-sm">
+                              <div
+                                className="absolute inset-x-0 bottom-0 px-2.5 pb-2 pt-10"
+                                style={{
+                                  background:
+                                    'linear-gradient(to top, rgba(19, 13, 38, 0.94) 0%, rgba(19, 13, 38, 0.72) 56%, rgba(19, 13, 38, 0) 100%)',
+                                }}
+                              >
+                                <p
+                                  className="text-xs font-bold text-white leading-tight line-clamp-2"
+                                  style={{
+                                    textShadow:
+                                      '0 1px 3px rgba(11, 8, 20, 0.95), 0 0 10px rgba(11, 8, 20, 0.65)',
+                                  }}
+                                >
                                   {tile.label}
                                 </p>
                               </div>
@@ -705,7 +717,7 @@ export function BingoView({
                           <motion.div
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
-                            className="pointer-events-none absolute inset-0 bg-[#f05a3e]/62 flex items-center justify-center"
+                            className="pointer-events-none absolute inset-0 bg-[#f05a3e]/[0.62] flex items-center justify-center"
                           >
                             <span
                               style={{ rotate: `${tile.stampRotation}deg` }}

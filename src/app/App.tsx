@@ -772,7 +772,7 @@ export function App() {
               initial={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.45, ease: 'easeOut' }}
-              className="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 bg-[#130f22]/88 backdrop-blur-[2px] overflow-hidden"
+              className="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 bg-[#130f22]/[0.88] backdrop-blur-[2px] overflow-hidden"
             >
               <div className="pointer-events-none absolute top-0 inset-x-0 flex justify-center overflow-hidden">
                 <StringLights on={lightsOn} isNight={true} />
