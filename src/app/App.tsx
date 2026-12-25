@@ -474,9 +474,9 @@ export function App() {
             aria-label="Studio views"
           >
             {([
-              { id: 'bingo' as const, label: 'Vision Board', icon: Grid3X3 },
-              { id: 'wall' as const, label: 'Weekly', icon: Layers },
-              { id: 'archive' as const, label: 'Archive', icon: Archive },
+              { id: 'bingo' as const, label: 'Vision Board', icon: Grid3X3, dot: '#2d63e2' },
+              { id: 'wall' as const, label: 'Weekly', icon: Layers, dot: '#f05a3e' },
+              { id: 'archive' as const, label: 'Archive', icon: Archive, dot: '#46a87e' },
             ]).map((tab) => {
               const Icon = tab.icon;
               const active = view === tab.id;
@@ -496,6 +496,13 @@ export function App() {
                 >
                   <Icon className="w-4 h-4 shrink-0" />
                   <span>{tab.label}</span>
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: tab.dot }}
+                    />
+                  )}
                 </button>
               );
             })}
@@ -669,6 +676,7 @@ export function App() {
                 habits={board.weeklyHabits}
                 words={mindMapWords}
                 reflections={board.weeklyReflections}
+                isNight={board.surface === 'night'}
                 onChangeHabits={(nextHabits) =>
                   commitBoard({ ...board, weeklyHabits: nextHabits }, false)
                 }

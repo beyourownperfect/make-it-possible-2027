@@ -218,10 +218,10 @@ export function BingoView({
         </div>
 
         <div className="p-4 sm:p-7">
-          {/* Masthead Header */}
+          {/* Masthead Header — Editorial Double-Rule Gallery Plate */}
           <div
-            className={`flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b-2 ${
-              isNight ? 'border-[#ffd166]/35' : 'border-[#231942]'
+            className={`masthead-double-rule flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 ${
+              isNight ? 'is-night' : ''
             }`}
           >
             <div className="min-w-0">
@@ -231,7 +231,7 @@ export function BingoView({
                     isNight ? 'bg-[#ffd166] text-[#1b1730]' : 'bg-[#2d63e2] text-white'
                   }`}
                 >
-                  Issue 2027 · Vision Board
+                  Plate 01 · Vision Board
                 </span>
                 <span
                   className={`font-stamp text-[10px] font-bold ${
@@ -500,7 +500,7 @@ export function BingoView({
 
           {/* Photo-Flip Vision Board Grid */}
           <div
-            className="mt-6 grid gap-3 sm:gap-4"
+            className="mt-7 grid gap-3.5 sm:gap-5"
             style={{
               gridTemplateColumns:
                 bingo.size === 5

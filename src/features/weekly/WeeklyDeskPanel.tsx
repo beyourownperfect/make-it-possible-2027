@@ -34,6 +34,7 @@ interface WeeklyDeskPanelProps {
   habits: WeeklyHabit[];
   words: MindMapNode[];
   reflections: Record<string, WeeklyReflection>;
+  isNight?: boolean;
   onChangeHabits: (next: WeeklyHabit[]) => void;
   onLogHabitEvent: (summary: string, dedupeKey?: string) => void;
   onChangeReflection: (weekKey: string, next: WeeklyReflection) => void;
@@ -44,6 +45,7 @@ export function WeeklyDeskPanel({
   habits,
   words,
   reflections,
+  isNight = false,
   onChangeHabits,
   onLogHabitEvent,
   onChangeReflection,
@@ -121,12 +123,18 @@ export function WeeklyDeskPanel({
 
   return (
     <section className="px-3 sm:px-6 pt-3 sm:pt-4 pb-1" style={{ background: 'var(--surface-backdrop)' }}>
-      <div className="mx-auto max-w-[1600px] rounded-2xl bg-white text-[#231942] border-[2.5px] border-[#231942] shadow-[5px_5px_0_#231942] p-4">
+      <div
+        className={`weekly-spine mx-auto max-w-[1600px] rounded-2xl border-[2.5px] p-4 transition-colors duration-300 ${
+          isNight
+            ? 'bg-[#211c39] text-[#faf6ed] border-[#ffd166]/45 shadow-[5px_5px_0_#0b0814]'
+            : 'bg-[#faf7f0] text-[#231942] border-[#231942] shadow-[5px_5px_0_#231942]'
+        }`}
+      >
         {/* Header Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <span className="font-stamp text-[10px] font-bold uppercase tracking-[0.2em] px-2 py-0.5 rounded-sm bg-[#f05a3e] text-white">
-              Weekly Check-In
+              Spread 02 · Weekly
             </span>
             <h2 className="font-editorial text-xl sm:text-2xl font-bold leading-none">
               Sunday Ritual Sheet
@@ -139,14 +147,24 @@ export function WeeklyDeskPanel({
               }}
               aria-label="How to use this weekly page"
               title="How to use this weekly page"
-              className="w-8 h-8 rounded-full bg-[#d7ecfa] hover:bg-[#b8ddf7] border-2 border-[#231942] inline-flex items-center justify-center"
+              className={`w-8 h-8 rounded-full border-2 inline-flex items-center justify-center transition-colors ${
+                isNight
+                  ? 'bg-[#2f284e] hover:bg-[#3c3362] border-[#ffd166]/60 text-[#ffd166]'
+                  : 'bg-[#d7ecfa] hover:bg-[#b8ddf7] border-[#231942] text-[#231942]'
+              }`}
             >
               <HelpCircle className="w-4 h-4" />
             </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div className="inline-flex items-center gap-1 rounded-lg border-2 border-[#231942] bg-[#f8f6f0] px-1">
+            <div
+              className={`inline-flex items-center gap-1 rounded-lg border-2 px-1 ${
+                isNight
+                  ? 'border-[#ffd166]/50 bg-[#19152c] text-[#faf6ed]'
+                  : 'border-[#231942] bg-white text-[#231942]'
+              }`}
+            >
               <button
                 type="button"
                 aria-label="Previous week"
@@ -187,7 +205,7 @@ export function WeeklyDeskPanel({
               }}
               aria-expanded={!collapsed}
               aria-label={collapsed ? 'Expand weekly check-in' : 'Collapse weekly check-in'}
-              className="min-h-[36px] px-2.5 rounded-lg border-2 border-[#231942] bg-[#ffd166] hover:bg-[#ffdc85] text-xs font-bold inline-flex items-center gap-1"
+              className="min-h-[36px] px-2.5 rounded-lg border-2 border-[#231942] bg-[#ffd166] hover:bg-[#ffdc85] text-[#231942] text-xs font-bold inline-flex items-center gap-1"
             >
               {collapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
               <span>{collapsed ? 'Open' : 'Hide'}</span>
@@ -196,7 +214,11 @@ export function WeeklyDeskPanel({
         </div>
 
         {/* Weekly Target Progress Bar */}
-        <div className="mt-3 h-2.5 w-full rounded-full bg-[#f0ece3] border-[1.5px] border-[#231942] overflow-hidden">
+        <div
+          className={`mt-3 h-2.5 w-full rounded-full border-[1.5px] overflow-hidden ${
+            isNight ? 'bg-[#19152c] border-[#ffd166]/45' : 'bg-[#ede8dc] border-[#231942]'
+          }`}
+        >
           <motion.div
             className="h-full bg-[#46a87e]"
             animate={{ width: `${overallPct}%` }}
@@ -228,8 +250,14 @@ export function WeeklyDeskPanel({
                       return (
                         <div
                           key={h.id}
-                          className={`rounded-xl border-2 border-[#231942] p-3 flex flex-col gap-2.5 transition-colors ${
-                            hitGoal ? 'bg-[#ebf6ef] shadow-[3px_3px_0_#231942]' : 'bg-[#f8f6f0] shadow-[2px_2px_0_#231942]'
+                          className={`rounded-xl border-2 p-3 flex flex-col gap-2.5 transition-colors ${
+                            hitGoal
+                              ? isNight
+                                ? 'bg-[#1e3a32] text-[#faf6ed] border-[#73d4a9] shadow-[3px_3px_0_#0b0814]'
+                                : 'bg-[#ebf6ef] text-[#231942] border-[#231942] shadow-[3px_3px_0_#231942]'
+                              : isNight
+                                ? 'bg-[#2a2446] text-[#faf6ed] border-[#ffd166]/40 shadow-[2px_2px_0_#0b0814]'
+                                : 'bg-white text-[#231942] border-[#231942] shadow-[2px_2px_0_#231942]'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
@@ -246,18 +274,24 @@ export function WeeklyDeskPanel({
                                     )
                                   }
                                   aria-label={`Habit title ${h.title}`}
-                                  className="bg-transparent font-bold text-sm text-[#231942] focus:outline-none min-w-0 max-w-full"
+                                  className={`bg-transparent font-bold text-sm focus:outline-none min-w-0 max-w-full ${
+                                    isNight ? 'text-[#faf6ed]' : 'text-[#231942]'
+                                  }`}
                                 />
                                 {linkedWord && (
                                   <span
-                                    className="font-stamp text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-[#231942]"
+                                    className="font-stamp text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-[#231942] text-[#231942]"
                                     style={{ backgroundColor: linkedWord.color }}
                                   >
                                     {linkedWord.text}
                                   </span>
                                 )}
                               </div>
-                              <div className="text-[11px] font-stamp font-semibold text-[#5a5075] mt-0.5">
+                              <div
+                                className={`text-[11px] font-stamp font-semibold mt-0.5 ${
+                                  isNight ? 'text-[#c8c0dc]' : 'text-[#5a5075]'
+                                }`}
+                              >
                                 {doneCount}/{target} this week{hitGoal ? ' · Goal met ★' : ''}
                               </div>
                             </div>
@@ -324,7 +358,13 @@ export function WeeklyDeskPanel({
                   </div>
 
                   {/* Quick Add Habit Bar */}
-                  <div className="rounded-xl bg-[#f8f6f0] border-2 border-dashed border-[#231942]/45 p-2.5 flex flex-wrap sm:flex-nowrap items-center gap-2">
+                  <div
+                    className={`rounded-xl border-2 border-dashed p-2.5 flex flex-wrap sm:flex-nowrap items-center gap-2 ${
+                      isNight
+                        ? 'bg-[#19152c] border-[#ffd166]/35 text-[#faf6ed]'
+                        : 'bg-[#f2ede0] border-[#231942]/45 text-[#231942]'
+                    }`}
+                  >
                     <input
                       type="text"
                       value={newHabitTitle}
@@ -336,14 +376,14 @@ export function WeeklyDeskPanel({
                         }
                       }}
                       placeholder="+ New gentle habit (e.g. Walk 20 mins)"
-                      className="flex-1 min-w-[160px] rounded-lg bg-white border-2 border-[#231942]/50 px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:border-[#231942]"
+                      className="flex-1 min-w-[160px] rounded-lg bg-white text-[#231942] border-2 border-[#231942]/50 px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:border-[#231942]"
                     />
                     {words.length > 0 && (
                       <select
                         value={newHabitWordId}
                         onChange={(e) => setNewHabitWordId(e.target.value)}
                         aria-label="Link habit to mind-map word"
-                        className="min-h-[34px] rounded-lg bg-white border-2 border-[#231942]/50 px-2 text-xs font-bold"
+                        className="min-h-[34px] rounded-lg bg-white text-[#231942] border-2 border-[#231942]/50 px-2 text-xs font-bold"
                       >
                         <option value="">No word</option>
                         {words.map((w) => (
@@ -357,7 +397,7 @@ export function WeeklyDeskPanel({
                       value={newHabitTarget}
                       onChange={(e) => setNewHabitTarget(Number(e.target.value))}
                       aria-label="Weekly target days"
-                      className="min-h-[34px] rounded-lg bg-white border-2 border-[#231942]/50 px-2 text-xs font-stamp font-bold"
+                      className="min-h-[34px] rounded-lg bg-white text-[#231942] border-2 border-[#231942]/50 px-2 text-xs font-stamp font-bold"
                     >
                       {[1, 2, 3, 4, 5, 6, 7].map((n) => (
                         <option key={n} value={n}>

@@ -253,11 +253,27 @@ export function MindMapCanvas({
 
   return (
     <div className="flex flex-col flex-1 min-h-0 px-3 sm:px-6 py-3" style={{ background: 'var(--surface-backdrop)' }}>
-      <div className="mx-auto w-full max-w-[1600px] flex flex-col flex-1 min-h-[540px] rounded-2xl bg-white border-[2.5px] border-[#231942] shadow-[6px_6px_0_#231942] overflow-hidden">
+      <div
+        className={`mx-auto w-full max-w-[1600px] flex flex-col flex-1 min-h-[540px] rounded-2xl border-[2.5px] overflow-hidden transition-colors duration-300 ${
+          isNight
+            ? 'bg-[#19152c] border-[#ffd166]/45 shadow-[6px_6px_0_#0b0814]'
+            : 'bg-[#faf7f0] border-[#231942] shadow-[6px_6px_0_#231942]'
+        }`}
+      >
         {/* Compact Quick-Add Word Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 bg-[#f8f6f0] border-b-2 border-[#231942]">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 border-b-2 transition-colors duration-300 ${
+            isNight
+              ? 'bg-[#211c39] border-[#ffd166]/35 text-[#faf6ed]'
+              : 'bg-[#f2ede0] border-[#231942] text-[#231942]'
+          }`}
+        >
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-            <span className="font-stamp text-[10px] font-bold uppercase tracking-[0.16em] text-[#5a5075] mr-1">
+            <span
+              className={`font-stamp text-[10px] font-bold uppercase tracking-[0.16em] mr-1 ${
+                isNight ? 'text-[#c8c0dc]' : 'text-[#5a5075]'
+              }`}
+            >
               Drop Word:
             </span>
             {availableSuggestions.map((s) => (
@@ -298,7 +314,7 @@ export function MindMapCanvas({
             </div>
           </div>
 
-          <div className="flex items-center gap-1 shrink-0 text-[#231942]">
+          <div className={`flex items-center gap-1 shrink-0 ${isNight ? 'text-[#faf6ed]' : 'text-[#231942]'}`}>
             <button
               type="button"
               onClick={() => {
@@ -354,13 +370,22 @@ export function MindMapCanvas({
           >
             <div
               data-surface={isNight ? 'night' : undefined}
-              className="board-surface relative origin-top-left"
+              className="mindmap-surface relative origin-top-left"
               style={{
                 width: `${MINDMAP_WIDTH}px`,
                 height: `${MINDMAP_HEIGHT}px`,
                 transform: `scale(${zoom})`,
               }}
             >
+              {/* Subtle Studio Spread Corner Margin Stamp */}
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none select-none absolute bottom-5 right-6 z-0 font-stamp text-[11px] font-bold uppercase tracking-[0.24em] ${
+                  isNight ? 'text-[#ffd166]/30' : 'text-[#231942]/28'
+                }`}
+              >
+                Spread 02 · Mind Map · Drag &amp; Link
+              </div>
               {/* Fairy String Lights across the top of the dotted grid */}
               <div className="pointer-events-none absolute top-0 inset-x-0 z-20">
                 <StringLights on={lightsOn} isNight={!lightsOn || isNight} />
@@ -594,8 +619,18 @@ export function MindMapCanvas({
 
         {/* Selected Node Floating Resize & Color Bar */}
         {selectedNode && (
-          <div className="flex flex-wrap items-center justify-center gap-2 px-3 py-2 bg-[#f8f6f0] border-t-2 border-[#231942] text-[#231942]">
-            <span className="font-stamp text-[10px] font-bold uppercase text-[#5a5075]">
+          <div
+            className={`flex flex-wrap items-center justify-center gap-2 px-3 py-2 border-t-2 transition-colors duration-300 ${
+              isNight
+                ? 'bg-[#211c39] border-[#ffd166]/35 text-[#faf6ed]'
+                : 'bg-[#f2ede0] border-[#231942] text-[#231942]'
+            }`}
+          >
+            <span
+              className={`font-stamp text-[10px] font-bold uppercase ${
+                isNight ? 'text-[#c8c0dc]' : 'text-[#5a5075]'
+              }`}
+            >
               {selectedNode.kind === 'root' ? 'Center' : selectedNode.kind}:
             </span>
             <button
