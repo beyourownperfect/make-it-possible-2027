@@ -52,9 +52,13 @@ npm run build
 - Edits are saved about 0.3 seconds after you stop, and at once when the page is hidden or closed.
 - Saved data that no longer matches the expected shape is repaired field by field. The untouched original is kept in IndexedDB under `mip2027:board:rescue`.
 - Two open tabs keep each other up to date.
+- Everyone who opens the site gets their own board, stored only in their own browser. Nothing is uploaded.
+- On the first edit the app asks the browser to keep the board permanently (`navigator.storage.persist()`). **Archive** shows whether it agreed, and what to do if not.
+- Safari can clear a site's data after 7 days of browsing without a visit. Adding the site to the Home Screen avoids this, which is why there is a web app manifest. The Home Screen copy has its own storage, so move a board there with Export and Import Backup.
+- A backup reminder appears when the board has changed and there has been no backup for 30 days, or 7 days if the browser has not agreed to keep it.
 
 ## Notes & Known Limitations
-- **Local-only storage:** All data lives in IndexedDB (`mip2027:*`). Use **Archive → Export Backup** periodically so you keep a portable copy.
+- **Local-only storage:** All data lives in IndexedDB (`mip2027:*`). Clearing browser data, private windows, and losing the device all erase it. Use **Archive → Export Backup** periodically so you keep a portable copy.
 - **File auto-sync:** Silent writes to disk require Chrome or Edge (File System Access API) and remember the linked file, and may ask to reconnect after reloading the browser.
 - **iOS Silent Mode:** The hardware Silent switch mutes Web Audio by default on iOS Safari.
 - **Time Capsule date lock:** Uses your local device clock as a mindful ritual (not cryptographic encryption).

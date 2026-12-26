@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
-import { clear } from 'idb-keyval';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { clear, get, set } from 'idb-keyval';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { loadBoardState } from '../../services/boardStore';
@@ -98,6 +98,42 @@ describe('saving', () => {
     cleanup();
     await openApp();
     expect(screen.getByLabelText('Vision Board title')).toHaveValue('My board');
+  });
+});
+
+describe('keeping the board safe', () => {
+  const RECORD_KEY = 'mip2027:safekeeping';
+
+  it('asks the browser to keep the board on the first edit, not on a visit', async () => {
+    const persist = vi.fn(() => Promise.resolve(true));
+    Object.defineProperty(navigator, 'storage', {
+      configurable: true,
+      value: { persist, persisted: () => Promise.resolve(false) },
+    });
+    try {
+      const user = await openApp();
+      expect(persist).not.toHaveBeenCalled();
+      fireEvent.change(screen.getByLabelText('Vision Board title'), { target: { value: 'Mine' } });
+      fireEvent.change(screen.getByLabelText('Vision Board title'), { target: { value: 'Mine!' } });
+      await waitFor(() => expect(persist).toHaveBeenCalled());
+      expect(persist).toHaveBeenCalledTimes(1);
+      await user.click(screen.getByRole('button', { name: /^archive$/i }));
+      expect(await screen.findByText('Kept on this device')).toBeInTheDocument();
+    } finally {
+      Reflect.deleteProperty(navigator, 'storage');
+    }
+  });
+
+  it('suggests a backup when one is overdue, and remembers Not now', async () => {
+    await set(RECORD_KEY, { firstEditAt: '2026-01-01T00:00:00.000Z', lastBackupAt: null, snoozedAt: null });
+    const user = await openApp();
+    await user.click(screen.getByRole('button', { name: /not now/i }));
+    expect(screen.queryByText(/time for a backup/i)).not.toBeInTheDocument();
+    await waitFor(async () => expect((await get(RECORD_KEY)).snoozedAt).toBeTruthy());
+
+    cleanup();
+    await openApp();
+    expect(screen.queryByText(/time for a backup/i)).not.toBeInTheDocument();
   });
 });
 
