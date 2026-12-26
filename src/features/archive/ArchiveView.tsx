@@ -2,7 +2,7 @@
 // Storage Quota Meter, and High-DPI Printable Poster PNG export (A4 / US Letter).
 
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Download, HardDrive, History, Printer, RotateCcw, Upload } from 'lucide-react';
+import { Camera, Download, History, Printer, RotateCcw, Upload } from 'lucide-react';
 import {
   type ActivityEvent,
   ActivityEventSchema,
@@ -25,6 +25,7 @@ import {
 import { type PosterFormat, getPosterLabel } from '../../domain/poster';
 import { playSaveChime, playShutterClick, playSoftTap } from '../../audio/foley';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { KeepSafePanel } from './KeepSafePanel';
 import { YearLogPanel } from './YearLogPanel';
 
 interface ArchiveViewProps {
@@ -38,6 +39,10 @@ interface ArchiveViewProps {
   onSaveSnapshot: (snap: BoardSnapshot) => void;
   onRestoreSnapshot: (snap: BoardSnapshot) => void;
   onImportBackup: (board: BoardState, snapshots: BoardSnapshot[], events: ActivityEvent[]) => void;
+  onBackupExported: () => void;
+  isProtected: boolean;
+  lastBackupAt: string | null;
+  onAskToKeep: () => Promise<boolean>;
   onNotify: (msg: string) => void;
 }
 
@@ -100,6 +105,10 @@ export function ArchiveView({
   onSaveSnapshot,
   onRestoreSnapshot,
   onImportBackup,
+  onBackupExported,
+  isProtected,
+  lastBackupAt,
+  onAskToKeep,
   onNotify,
 }: ArchiveViewProps) {
   const [snapLabel, setSnapLabel] = useState('Early 2027 Starting Wall');
@@ -171,6 +180,7 @@ export function ArchiveView({
       const blob = new Blob([JSON.stringify(archive)], { type: 'application/json' });
       playSaveChime();
       triggerDownload(blob, `make-it-possible-2027-backup.mip2027.json`);
+      onBackupExported();
       onNotify('Full backup archive exported (board + photos + snapshots).');
     } catch {
       onNotify('Could not generate backup archive.');
@@ -303,14 +313,13 @@ export function ArchiveView({
             </button>
           </div>
 
-          {storage && (
-            <div className="mt-3 pt-3 border-t border-line-soft flex items-center gap-2 text-xs text-fg-muted">
-              <HardDrive className="w-3.5 h-3.5" />
-              <span className="font-stamp font-semibold">
-                Local browser storage: {storage.usedMB} MB / {storage.quotaMB} MB
-              </span>
-            </div>
-          )}
+          <KeepSafePanel
+            isProtected={isProtected}
+            lastBackup={lastBackupAt ? formatDay(lastBackupAt) : null}
+            storage={storage}
+            onAskToKeep={onAskToKeep}
+            onNotify={onNotify}
+          />
         </section>
       </div>
 

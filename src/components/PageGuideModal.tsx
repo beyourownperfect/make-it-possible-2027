@@ -38,12 +38,13 @@ const GUIDES: Record<GuidePage, { heading: string; intro: string; tips: GuideIte
   },
   archive: {
     heading: 'How to use Archive & Year Log',
-    intro: 'Everything lives privately in your browser. Here you have your living .md file, seasonal snapshots, poster export, and full backup.',
+    intro: 'Your board is yours alone and is saved only in this browser, on this device. Here you have your living .md file, seasonal snapshots, poster export, and full backup.',
     tips: [
       { title: 'Living YEAR_LOG_2027.md', detail: 'Updates automatically on every photo, goal, word, note, journal reflection, and habit change. Copy it with our ready-made AI Summary Prompt at year-end!', badge: '.md Log' },
       { title: 'Optional Auto-Sync (Chrome/Edge)', detail: 'Click Link local .md file to write changes straight to a file on your computer automatically. Safari/Firefox use Copy or Download.', badge: 'Sync' },
       { title: 'Seasonal Snapshots', detail: 'Save named checkpoints (Winter, Spring, Summer, Autumn) so you can revisit or restore past versions anytime.', badge: 'History' },
       { title: 'Printable Poster PNG & Backup', detail: 'Export an A4/Letter poster or download a self-contained .mip2027.json archive containing all embedded photos and logs.', badge: 'Backup' },
+      { title: 'Keep your board safe', detail: 'Clearing this browser\'s data, using a private window, or losing the device erases your board. Export a backup now and then; Import Backup brings it back here or on another device.', badge: 'Safe' },
       { title: 'Time Capsule Letter', detail: 'Click the mail icon in the top bar for your Dec 31, 2027 letter. Its text is never leaked into YEAR_LOG_2027.md while sealed.', badge: 'Private' },
     ],
   },

@@ -32,7 +32,6 @@ import {
   loadMarkdownHandle,
   loadSnapshots,
   putMediaBlob,
-  requestPersistentStorage,
   saveActivityLog,
   saveBoardState,
   saveMarkdownHandle,
@@ -58,6 +57,7 @@ import {
   playUndoRustle,
 } from '../audio/foley';
 import { isDialogOpen, useDialog } from '../components/useDialog';
+import { BackupReminder } from '../components/BackupReminder';
 import { SoundPopover } from '../components/SoundPopover';
 import { PageGuideModal } from '../components/PageGuideModal';
 import { StringLights } from '../features/board/StringLights';
@@ -70,6 +70,7 @@ import { ArchiveView } from '../features/archive/ArchiveView';
 import { TimeCapsuleModal } from '../features/time-capsule/TimeCapsuleModal';
 import { useAutosave } from './useAutosave';
 import { usePhotoUrls } from './usePhotoUrls';
+import { useSafekeeping } from './useSafekeeping';
 import { useTabSync } from './useTabSync';
 
 type ViewTab = 'bingo' | 'wall' | 'archive';
@@ -240,11 +241,15 @@ export function App() {
     };
   }, [board, events, mdHandle, canSave]);
 
+  const safekeeping = useSafekeeping(canSave, board.updatedAt);
+  const { noteEdit } = safekeeping;
+
   const editBoard = useCallback(
     (update: (prev: BoardState) => BoardState, options: EditOptions = {}) => {
       dispatch({ type: 'edit', update, options, at: Date.now() });
+      noteEdit();
     },
-    [],
+    [noteEdit],
   );
 
   const canUndo = history.past.length > 0;
@@ -337,7 +342,6 @@ export function App() {
     patchTile(tileId, { mediaId, mediaPosX: 50, mediaPosY: 50, mediaZoom: 1 });
     logEvent('photo', `Added photo to goal "${label}"`);
     notify('Photo added to goal tile! ✦');
-    void requestPersistentStorage();
   };
 
   const handleRemoveTilePhoto = (tileId: string) => {
@@ -699,6 +703,18 @@ export function App() {
 
         {/* Main Active View */}
         <main key={view} className="view-enter flex-1 flex flex-col min-h-0">
+          {view !== 'archive' && safekeeping.backupDue && (
+            <BackupReminder
+              onBackUp={() => {
+                playSoftTap();
+                setView('archive');
+              }}
+              onDismiss={() => {
+                playSoftTap();
+                safekeeping.snoozeBackup();
+              }}
+            />
+          )}
           {view === 'bingo' && (
             <BingoView
               bingo={board.bingo}
@@ -784,6 +800,10 @@ export function App() {
               onSaveSnapshot={handleSaveSnapshot}
               onRestoreSnapshot={handleRestoreSnapshot}
               onImportBackup={handleImportBackup}
+              onBackupExported={safekeeping.noteBackup}
+              isProtected={safekeeping.isProtected}
+              lastBackupAt={safekeeping.lastBackupAt}
+              onAskToKeep={safekeeping.askToKeep}
               onNotify={notify}
             />
           )}

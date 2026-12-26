@@ -9,6 +9,7 @@ import {
   createStarterBoard,
 } from '../domain/board';
 import { repairBoard, repairSnapshot } from '../domain/repair';
+import { EMPTY_SAFEKEEPING, type Safekeeping } from '../domain/safekeeping';
 import type { LocalMarkdownHandle } from './localMarkdownSync';
 
 const BOARD_KEY = 'mip2027:board:v1';
@@ -21,6 +22,7 @@ const RESCUE_KEY = 'mip2027:board:rescue';
 /** The last edits of a closing page. IndexedDB may drop a write at that moment; localStorage does not. */
 const CLOSING_KEY = 'mip2027:board:closing';
 const MD_HANDLE_KEY = 'mip2027:markdown-handle';
+const SAFEKEEPING_KEY = 'mip2027:safekeeping';
 
 export type BoardLoadStatus =
   /** Loaded as saved, or a first visit. */
@@ -149,12 +151,37 @@ export async function saveMarkdownHandle(handle: LocalMarkdownHandle): Promise<v
   }
 }
 
-/** Asks the browser not to clear this site's data when disk space runs low. */
-export async function requestPersistentStorage(): Promise<void> {
+export async function isStoragePersisted(): Promise<boolean> {
   try {
-    if (!(await navigator.storage?.persisted?.())) await navigator.storage?.persist?.();
+    return (await navigator.storage?.persisted?.()) ?? false;
   } catch {
-    // Not supported here
+    return false;
+  }
+}
+
+/** Asks the browser not to clear this site's data on its own. Resolves to its answer. */
+export async function requestPersistentStorage(): Promise<boolean> {
+  try {
+    return (await isStoragePersisted()) || ((await navigator.storage?.persist?.()) ?? false);
+  } catch {
+    return false;
+  }
+}
+
+export async function loadSafekeeping(): Promise<Safekeeping> {
+  try {
+    const saved = await get<Partial<Safekeeping>>(SAFEKEEPING_KEY);
+    return { ...EMPTY_SAFEKEEPING, ...saved };
+  } catch {
+    return EMPTY_SAFEKEEPING;
+  }
+}
+
+export async function saveSafekeeping(record: Safekeeping): Promise<void> {
+  try {
+    await set(SAFEKEEPING_KEY, record);
+  } catch {
+    // Only the timing of the backup suggestion is lost
   }
 }
 
