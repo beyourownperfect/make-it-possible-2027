@@ -8,9 +8,9 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          'react-vendor': ['react', 'react-dom'],
+          'react-vendor': ['react', 'react-dom', 'react-dom/client'],
           'ui-vendor': ['lucide-react', 'zod'],
-          'motion-vendor': ['motion'],
+          'motion-vendor': ['motion/react'],
         },
       },
     },

@@ -5,7 +5,7 @@
 // - Link each habit to a Mind-Map Word (Health, Wealth, etc.) with matching color dot
 // - Gentle weekly target (e.g. 4×/wk) — never punishing 7/7 perfectionism!
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -21,11 +21,13 @@ import {
   type MindMapNode,
   type WeeklyHabit,
   type WeeklyReflection,
+  TEXT_LIMITS,
   getIsoWeekKey,
   getWeekDates,
   makeId,
   shiftWeekKey,
 } from '../../domain/board';
+import { useToday } from './useToday';
 import { playPinPullOut, playSaveChime, playSoftTap, playStampThump } from '../../audio/foley';
 
 const HABIT_ACCENTS = ['#46a87e', '#2d63e2', '#f05a3e', '#e09f1f'];
@@ -35,10 +37,12 @@ interface WeeklyDeskPanelProps {
   words: MindMapNode[];
   reflections: Record<string, WeeklyReflection>;
   isNight?: boolean;
-  onChangeHabits: (next: WeeklyHabit[]) => void;
+  /** Edits in a row with the same key undo as one step. */
+  onChangeHabits: (next: WeeklyHabit[], coalesceKey?: string) => void;
   onLogHabitEvent: (summary: string, dedupeKey?: string) => void;
   onChangeReflection: (weekKey: string, next: WeeklyReflection) => void;
   onOpenGuide: () => void;
+  onNotify: (msg: string) => void;
 }
 
 export function WeeklyDeskPanel({
@@ -50,6 +54,7 @@ export function WeeklyDeskPanel({
   onLogHabitEvent,
   onChangeReflection,
   onOpenGuide,
+  onNotify,
 }: WeeklyDeskPanelProps) {
   const [weekKey, setWeekKey] = useState<string>(() => getIsoWeekKey());
   const [collapsed, setCollapsed] = useState(false);
@@ -57,7 +62,18 @@ export function WeeklyDeskPanel({
   const [newHabitWordId, setNewHabitWordId] = useState<string>('');
   const [newHabitTarget, setNewHabitTarget] = useState(4);
 
-  const weekDates = useMemo(() => getWeekDates(weekKey), [weekKey]);
+  const today = useToday();
+  const currentWeekRef = useRef(weekKey);
+  useEffect(() => {
+    // When a new week starts in an open tab, move along unless another week is being viewed
+    const nowKey = getIsoWeekKey();
+    const previousKey = currentWeekRef.current;
+    currentWeekRef.current = nowKey;
+    setWeekKey((shown) => (shown === previousKey ? nowKey : shown));
+  }, [today]);
+
+  // `today` is a dependency so that the highlighted day moves on at midnight
+  const weekDates = useMemo(() => getWeekDates(weekKey), [weekKey, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const todayIdx = weekDates.findIndex((d) => d.isToday);
   const isThisWeek = todayIdx >= 0;
   const wordById = useMemo(() => new Map(words.map((w) => [w.id, w])), [words]);
@@ -119,24 +135,25 @@ export function WeeklyDeskPanel({
     playPinPullOut();
     onChangeHabits(habits.filter((h) => h.id !== habit.id));
     onLogHabitEvent(`Removed weekly habit "${habit.title}"`);
+    onNotify(`Removed "${habit.title}". Press Ctrl/Cmd+Z to undo.`);
   };
 
   return (
-    <section className="px-3 sm:px-6 pt-3 sm:pt-4 pb-1" style={{ background: 'var(--surface-backdrop)' }}>
+    <section className="px-3 sm:px-6 pt-4 sm:pt-6 pb-2" style={{ background: 'var(--surface-backdrop)' }}>
       <div
-        className={`weekly-spine mx-auto max-w-[1600px] rounded-2xl border-[2.5px] p-4 transition-colors duration-300 ${
+        className={`weekly-spine mx-auto max-w-[1600px] rounded-2xl border-[2.5px] p-3.5 sm:p-5 transition-colors duration-300 ${
           isNight
             ? 'bg-[#211c39] text-[#faf6ed] border-[#ffd166]/45 shadow-[5px_5px_0_#0b0814]'
-            : 'bg-[#faf7f0] text-[#231942] border-[#231942] shadow-[5px_5px_0_#231942]'
+            : 'bg-[#faf7f0] text-[#231942] border-[#231942] shadow-hard-5'
         }`}
       >
         {/* Header Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <span className="font-stamp text-[10px] font-bold uppercase tracking-[0.2em] px-2 py-0.5 rounded-sm bg-[#f05a3e] text-white">
+            <span className="font-stamp text-[11px] font-semibold uppercase tracking-[0.1em] px-2 py-0.5 rounded-sm bg-coral-deep text-white">
               Spread 02 · Weekly
             </span>
-            <h2 className="font-editorial text-xl sm:text-2xl font-bold leading-none">
+            <h2 className="font-editorial text-2xl sm:text-[28px] font-bold leading-none tracking-[-0.01em]">
               Sunday Ritual Sheet
             </h2>
             <button
@@ -157,7 +174,7 @@ export function WeeklyDeskPanel({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0">
             <div
               className={`inline-flex items-center gap-1 rounded-lg border-2 px-1 ${
                 isNight
@@ -172,13 +189,14 @@ export function WeeklyDeskPanel({
                   playSoftTap();
                   setWeekKey((w) => shiftWeekKey(w, -1));
                 }}
-                className="w-8 h-8 rounded hover:bg-[#ffd166] inline-flex items-center justify-center"
+                className="w-8 h-9 rounded-md hover:bg-wash transition-colors inline-flex items-center justify-center"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="font-stamp text-xs font-bold px-1.5">
-                {weekKey}
-                {isThisWeek ? ' · now' : ''}
+              <span title={weekKey} className="font-stamp text-xs font-semibold px-1.5 min-w-[6.5rem] text-center whitespace-nowrap">
+                {isThisWeek
+                  ? `Week ${Number(weekKey.slice(-2))} · now`
+                  : `Week ${Number(weekKey.slice(-2))}, ${weekKey.slice(0, 4)}`}
               </span>
               <button
                 type="button"
@@ -187,14 +205,14 @@ export function WeeklyDeskPanel({
                   playSoftTap();
                   setWeekKey((w) => shiftWeekKey(w, 1));
                 }}
-                className="w-8 h-8 rounded hover:bg-[#ffd166] inline-flex items-center justify-center"
+                className="w-8 h-9 rounded-md hover:bg-wash transition-colors inline-flex items-center justify-center"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
-            <span className="font-stamp text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#46a87e] text-[#14201b] border-2 border-[#231942]">
-              {totalDone} / {totalTarget} target ({overallPct}%)
+            <span className="font-stamp text-xs font-semibold px-2.5 min-h-[40px] inline-flex items-center whitespace-nowrap rounded-lg bg-[#46a87e] text-[#14201b] border-2 border-[#231942]">
+              {totalDone} of {totalTarget} check-ins
             </span>
 
             <button
@@ -205,7 +223,7 @@ export function WeeklyDeskPanel({
               }}
               aria-expanded={!collapsed}
               aria-label={collapsed ? 'Expand weekly check-in' : 'Collapse weekly check-in'}
-              className="min-h-[36px] px-2.5 rounded-lg border-2 border-[#231942] bg-[#ffd166] hover:bg-[#ffdc85] text-[#231942] text-xs font-bold inline-flex items-center gap-1"
+              className="min-h-[40px] px-2.5 rounded-lg border-2 border-[#231942] ml-auto sm:ml-0 bg-[#ffd166] hover:bg-[#ffdc85] text-[#231942] text-xs font-bold inline-flex items-center gap-1"
             >
               {collapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
               <span>{collapsed ? 'Open' : 'Hide'}</span>
@@ -215,7 +233,7 @@ export function WeeklyDeskPanel({
 
         {/* Weekly Target Progress Bar */}
         <div
-          className={`mt-3 h-2.5 w-full rounded-full border-[1.5px] overflow-hidden ${
+          className={`mt-4 h-2.5 w-full rounded-full border-[1.5px] overflow-hidden ${
             isNight ? 'bg-[#19152c] border-[#ffd166]/45' : 'bg-[#ede8dc] border-[#231942]'
           }`}
         >
@@ -234,10 +252,11 @@ export function WeeklyDeskPanel({
               exit={{ opacity: 0, height: 0 }}
               className="overflow-hidden"
             >
-              <div className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+              {/* Bottom/right padding keeps the hard shadows clear of the collapse clip */}
+              <div className="pt-4 pr-1 pb-1.5 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5">
                 {/* Tactile Habit Cards */}
-                <div className="lg:col-span-8 space-y-2.5">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                <div className="lg:col-span-8 space-y-3.5">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                     {habits.map((h, hIdx) => {
                       const arr = h.weeks[weekKey] ?? [false, false, false, false, false, false, false];
                       const doneCount = arr.filter(Boolean).length;
@@ -250,7 +269,7 @@ export function WeeklyDeskPanel({
                       return (
                         <div
                           key={h.id}
-                          className={`rounded-xl border-2 p-3 flex flex-col gap-2.5 transition-colors ${
+                          className={`rounded-xl border-2 p-3 sm:p-3.5 flex flex-col gap-3 transition-colors md:last:odd:col-span-2 ${
                             hitGoal
                               ? isNight
                                 ? 'bg-[#1e3a32] text-[#faf6ed] border-[#73d4a9] shadow-[3px_3px_0_#0b0814]'
@@ -262,7 +281,7 @@ export function WeeklyDeskPanel({
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-1.5">
+                              <div className="flex flex-col items-start gap-1">
                                 <input
                                   type="text"
                                   value={h.title}
@@ -271,16 +290,18 @@ export function WeeklyDeskPanel({
                                       habits.map((x) =>
                                         x.id === h.id ? { ...x, title: e.target.value } : x,
                                       ),
+                                      `habit-title:${h.id}`,
                                     )
                                   }
+                                  maxLength={TEXT_LIMITS.habitTitle}
                                   aria-label={`Habit title ${h.title}`}
-                                  className={`bg-transparent font-bold text-sm focus:outline-none min-w-0 max-w-full ${
+                                  className={`quiet-input bg-transparent font-bold text-[15px] min-w-0 w-full ${
                                     isNight ? 'text-[#faf6ed]' : 'text-[#231942]'
                                   }`}
                                 />
                                 {linkedWord && (
                                   <span
-                                    className="font-stamp text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-[#231942] text-[#231942]"
+                                    className="order-last font-stamp text-[10px] font-semibold px-2 py-0.5 rounded-full border border-[#231942] text-[#231942]"
                                     style={{ backgroundColor: linkedWord.color }}
                                   >
                                     {linkedWord.text}
@@ -288,11 +309,12 @@ export function WeeklyDeskPanel({
                                 )}
                               </div>
                               <div
+                                id={`habit-count-${h.id}`}
                                 className={`text-[11px] font-stamp font-semibold mt-0.5 ${
                                   isNight ? 'text-[#c8c0dc]' : 'text-[#5a5075]'
                                 }`}
                               >
-                                {doneCount}/{target} this week{hitGoal ? ' · Goal met ★' : ''}
+                                {doneCount} of {target} this week{hitGoal ? ', goal met ★' : ''}
                               </div>
                             </div>
 
@@ -301,7 +323,9 @@ export function WeeklyDeskPanel({
                                 <button
                                   type="button"
                                   onClick={() => toggleDot(h.id, todayIdx)}
-                                  className={`min-h-[30px] px-2.5 rounded-full text-[10px] font-stamp font-bold border-2 border-[#231942] inline-flex items-center gap-1 transition-transform active:scale-95 ${
+                                  aria-pressed={todayDone}
+                                  aria-describedby={`habit-count-${h.id}`}
+                                  className={`min-h-[36px] px-3.5 rounded-full text-xs font-bold border-2 border-[#231942] inline-flex items-center gap-1 transition-transform active:scale-95 ${
                                     todayDone
                                       ? 'bg-[#46a87e] text-[#14201b]'
                                       : 'bg-[#ffd166] text-[#231942] hover:bg-[#ffdc85]'
@@ -315,7 +339,7 @@ export function WeeklyDeskPanel({
                                 type="button"
                                 onClick={() => removeHabit(h)}
                                 aria-label={`Remove habit ${h.title}`}
-                                className="w-7 h-7 rounded-md text-[#5a5075] hover:text-[#f05a3e] hover:bg-[#f05a3e]/10 inline-flex items-center justify-center"
+                                className="w-9 h-9 rounded-md text-fg-muted hover:text-danger hover:bg-wash transition-colors inline-flex items-center justify-center"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -323,7 +347,7 @@ export function WeeklyDeskPanel({
                           </div>
 
                           {/* Actual Day + Date Stamp Strip */}
-                          <div className="grid grid-cols-7 gap-1">
+                          <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
                             {weekDates.map((d, idx) => {
                               const done = arr[idx] ?? false;
                               return (
@@ -332,20 +356,21 @@ export function WeeklyDeskPanel({
                                   type="button"
                                   onClick={() => toggleDot(h.id, idx)}
                                   aria-pressed={done}
-                                  aria-label={`${h.title} ${d.label}`}
+                                  aria-label={`${h.title} ${d.label} ${d.dayNum}`}
+                                  aria-current={d.isToday ? 'date' : undefined}
                                   style={done ? { backgroundColor: accent } : undefined}
-                                  className={`rounded-lg py-1 border-[1.8px] border-[#231942] flex flex-col items-center justify-center transition-transform ${
+                                  className={`rounded-lg min-h-[44px] border-[1.5px] flex flex-col items-center justify-center gap-0.5 transition-[transform,background-color,box-shadow] duration-150 active:scale-95 ${
                                     done
-                                      ? 'text-[#231942] font-bold scale-[1.03] shadow-[1.5px_1.5px_0_#231942]'
+                                      ? 'text-[#231942] border-[#231942] font-bold shadow-hard-2'
                                       : d.isToday
-                                        ? 'bg-[#fff6d9] text-[#231942] ring-2 ring-[#ffd166]'
-                                        : 'bg-white text-[#5a5075] hover:bg-[#ffd166]/40'
+                                        ? 'bg-well-tint text-fg border-[#ffd166] ring-2 ring-[#ffd166]'
+                                        : 'bg-paper text-fg-muted border-line hover:bg-wash'
                                   }`}
                                 >
-                                  <span className="font-stamp text-[9px] font-bold leading-none">
+                                  <span className="text-[11px] font-semibold leading-none">
                                     {d.label.slice(0, 1)}
                                   </span>
-                                  <span className="font-stamp text-[10px] leading-tight mt-0.5">
+                                  <span className="font-stamp text-xs leading-none">
                                     {done ? '✓' : d.dayNum}
                                   </span>
                                 </button>
@@ -369,21 +394,23 @@ export function WeeklyDeskPanel({
                       type="text"
                       value={newHabitTitle}
                       onChange={(e) => setNewHabitTitle(e.target.value)}
+                      maxLength={TEXT_LIMITS.habitTitle}
+                      aria-label="New habit"
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
                           e.preventDefault();
                           addHabit();
                         }
                       }}
-                      placeholder="+ New gentle habit (e.g. Walk 20 mins)"
-                      className="flex-1 min-w-[160px] rounded-lg bg-white text-[#231942] border-2 border-[#231942]/50 px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:border-[#231942]"
+                      placeholder="New gentle habit, e.g. walk 20 mins"
+                      className="w-full sm:w-auto sm:flex-1 sm:min-w-[160px] rounded-lg bg-paper text-fg border-2 border-line px-3 min-h-[40px] text-[13px] font-medium field"
                     />
                     {words.length > 0 && (
                       <select
                         value={newHabitWordId}
                         onChange={(e) => setNewHabitWordId(e.target.value)}
                         aria-label="Link habit to mind-map word"
-                        className="min-h-[34px] rounded-lg bg-white text-[#231942] border-2 border-[#231942]/50 px-2 text-xs font-bold"
+                        className="field flex-1 sm:flex-none min-h-[40px] rounded-lg bg-paper text-fg border-2 border-line px-2 text-xs font-bold"
                       >
                         <option value="">No word</option>
                         {words.map((w) => (
@@ -397,7 +424,7 @@ export function WeeklyDeskPanel({
                       value={newHabitTarget}
                       onChange={(e) => setNewHabitTarget(Number(e.target.value))}
                       aria-label="Weekly target days"
-                      className="min-h-[34px] rounded-lg bg-white text-[#231942] border-2 border-[#231942]/50 px-2 text-xs font-stamp font-bold"
+                      className="field flex-1 sm:flex-none min-h-[40px] rounded-lg bg-paper text-fg border-2 border-line px-2 text-xs font-stamp font-bold"
                     >
                       {[1, 2, 3, 4, 5, 6, 7].map((n) => (
                         <option key={n} value={n}>
@@ -408,7 +435,7 @@ export function WeeklyDeskPanel({
                     <button
                       type="button"
                       onClick={addHabit}
-                      className="min-h-[34px] px-3.5 rounded-lg bg-[#231942] text-[#ffd166] text-xs font-bold inline-flex items-center gap-1 hover:bg-[#382964]"
+                      className="min-h-[40px] px-4 rounded-lg bg-solid text-solid-fg text-xs font-bold inline-flex items-center gap-1 hover:bg-solid-hover transition-colors"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Add</span>
@@ -417,41 +444,43 @@ export function WeeklyDeskPanel({
                 </div>
 
                 {/* Butter-Yellow Two-Line Reflection Card */}
-                <div className="lg:col-span-4 rounded-xl bg-[#ffd166] text-[#231942] border-2 border-[#231942] shadow-[3px_3px_0_#231942] p-4 flex flex-col justify-between gap-3">
+                <div className="lg:col-span-4 rounded-xl bg-[#ffd166] text-[#231942] border-2 border-[#231942] shadow-hard-3 p-4 sm:p-5 flex flex-col gap-4 lg:self-start">
                   <div className="flex items-center justify-between pb-1.5 border-b border-[#231942]/20">
-                    <span className="font-stamp text-[10px] font-bold uppercase tracking-[0.18em]">
-                      Two-Line Reflection
+                    <span className="font-editorial text-lg font-bold leading-tight">
+                      Two-line reflection
                     </span>
                     <span className="text-xs font-bold">✦</span>
                   </div>
 
                   <label className="block">
-                    <span className="font-stamp text-[10px] font-bold uppercase tracking-wider">
+                    <span className="text-[13px] font-bold">
                       One focus this week
                     </span>
                     <input
                       type="text"
                       value={reflection.focus}
+                      maxLength={TEXT_LIMITS.reflection}
                       onChange={(e) =>
                         onChangeReflection(weekKey, { ...reflection, focus: e.target.value })
                       }
                       placeholder="Keep it small and doable…"
-                      className="mt-1 w-full rounded-lg bg-white border-2 border-[#231942] px-3 py-2 text-sm font-medium placeholder:text-[#7e7599] focus:outline-none focus:ring-2 focus:ring-[#2d63e2]"
+                      className="mt-1 w-full rounded-lg bg-white border-2 border-[#231942] text-[#231942] px-3 py-2.5 text-sm font-medium placeholder:text-[#6f668b] field field-on-butter"
                     />
                   </label>
 
                   <label className="block">
-                    <span className="font-stamp text-[10px] font-bold uppercase tracking-wider">
+                    <span className="text-[13px] font-bold">
                       One small win to remember
                     </span>
                     <input
                       type="text"
                       value={reflection.win}
+                      maxLength={TEXT_LIMITS.reflection}
                       onChange={(e) =>
                         onChangeReflection(weekKey, { ...reflection, win: e.target.value })
                       }
                       placeholder="Anything that made you smile…"
-                      className="mt-1 w-full rounded-lg bg-white border-2 border-[#231942] px-3 py-2 text-sm font-medium placeholder:text-[#7e7599] focus:outline-none focus:ring-2 focus:ring-[#f05a3e]"
+                      className="mt-1 w-full rounded-lg bg-white border-2 border-[#231942] text-[#231942] px-3 py-2.5 text-sm font-medium placeholder:text-[#6f668b] field field-on-butter"
                     />
                   </label>
                 </div>

@@ -52,6 +52,16 @@ async function decodeToDrawable(file: File): Promise<{
   }
 }
 
+/** Browsers answer an unsupported type with a large PNG, so check what came back. */
+async function encode(
+  canvas: HTMLCanvasElement,
+  type: 'image/webp' | 'image/jpeg',
+  quality: number,
+): Promise<Blob | null> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+  return blob?.type === type ? blob : null;
+}
+
 export async function processUploadedPhoto(
   file: File,
 ): Promise<ProcessedImageResult | ProcessedImageError> {
@@ -75,17 +85,16 @@ export async function processUploadedPhoto(
       // Drawing through Canvas automatically strips EXIF / GPS metadata.
       ctx.drawImage(decoded.source, 0, 0, targetW, targetH);
 
-      const blob = await new Promise<Blob | null>((resolve) => {
-        canvas.toBlob((b) => resolve(b), 'image/webp', QUALITY);
-      });
-      if (!blob) {
-        const fallback = await new Promise<Blob | null>((resolve) => {
-          canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.86);
-        });
-        if (!fallback) return { ok: false, error: 'Could not compress image.' };
-        return { ok: true, blob: fallback, width: targetW, height: targetH };
-      }
-      return { ok: true, blob, width: targetW, height: targetH };
+      const webp = await encode(canvas, 'image/webp', QUALITY);
+      if (webp) return { ok: true, blob: webp, width: targetW, height: targetH };
+
+      // Safari cannot write WebP. JPEG has no transparency, so put paper behind the picture.
+      ctx.globalCompositeOperation = 'destination-over';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, targetW, targetH);
+      const jpeg = await encode(canvas, 'image/jpeg', 0.86);
+      if (!jpeg) return { ok: false, error: 'Could not compress image.' };
+      return { ok: true, blob: jpeg, width: targetW, height: targetH };
     } finally {
       decoded.cleanup();
     }

@@ -44,6 +44,15 @@ export async function pickAndLinkMarkdownFile(
   }
 }
 
+/** Must run from a click: the browser only shows its permission prompt then. */
+export async function reconnectMarkdownFile(handle: LocalMarkdownHandle): Promise<boolean> {
+  try {
+    return (await handle.requestPermission?.({ mode: 'readwrite' })) === 'granted';
+  } catch {
+    return false;
+  }
+}
+
 export async function writeMarkdownToHandle(
   handle: LocalMarkdownHandle,
   content: string,

@@ -5,7 +5,7 @@
 // - Year-End Review mode (green Done overlay / red Did not do overlay).
 // - Triggers Completion Journaling Modal when marking a goal Done.
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
@@ -21,7 +21,13 @@ import {
   Sun,
   Moon,
 } from 'lucide-react';
-import type { BingoCard, BingoStatus, BingoTile, MindMapNode } from '../../domain/board';
+import {
+  type BingoCard,
+  type BingoStatus,
+  type BingoTile,
+  type MindMapNode,
+  TEXT_LIMITS,
+} from '../../domain/board';
 import {
   countMissedTiles,
   countStampedTiles,
@@ -37,6 +43,7 @@ import {
   playStampThump,
   playWaxPress,
 } from '../../audio/foley';
+import { useDialog } from '../../components/useDialog';
 import { StringLights } from '../board/StringLights';
 
 interface BingoViewProps {
@@ -48,11 +55,24 @@ interface BingoViewProps {
   lightsOn: boolean;
   isNight: boolean;
   onToggleDarkMode: () => void;
-  onChange: (next: BingoCard) => void;
+  /** Edits in a row with the same key undo as one step. */
+  onChange: (next: BingoCard, coalesceKey?: string) => void;
   onGoalMarkedDone: (tile: BingoTile) => void;
   onEditJournal: (tile: BingoTile) => void;
   onUploadTilePhoto: (tileId: string, file: File) => void;
   onRemoveTilePhoto: (tileId: string) => void;
+  onNotify: (msg: string) => void;
+}
+
+const ARROW_PAN: Record<string, [number, number]> = {
+  ArrowLeft: [-5, 0],
+  ArrowRight: [5, 0],
+  ArrowUp: [0, -5],
+  ArrowDown: [0, 5],
+};
+
+function clampPercent(value: number): number {
+  return Math.max(0, Math.min(100, Math.round(value)));
 }
 
 const SIZE_LABELS: Array<{ size: 3 | 4 | 5; note: string }> = [
@@ -75,6 +95,7 @@ export function BingoView({
   onEditJournal,
   onUploadTilePhoto,
   onRemoveTilePhoto,
+  onNotify,
 }: BingoViewProps) {
   const [flippedIds, setFlippedIds] = useState<Set<string>>(() => new Set());
   const [framingId, setFramingId] = useState<string | null>(null);
@@ -90,7 +111,36 @@ export function BingoView({
     startY: number;
     origX: number;
     origY: number;
+    /** One drag is one undo step. */
+    gesture: string;
   } | null>(null);
+  const sizeMenuRef = useDialog<HTMLDivElement>({
+    open: sizeMenuOpen,
+    onClose: () => setSizeMenuOpen(false),
+    trapFocus: false,
+  });
+
+  // The side that turns away becomes inert, so carry keyboard focus over to the visible side
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const flippedTileRef = useRef<string | null>(null);
+  useEffect(() => {
+    const tileId = flippedTileRef.current;
+    flippedTileRef.current = null;
+    if (!tileId) return;
+    const side = flippedIds.has(tileId) ? 'back' : 'front';
+    gridRef.current
+      ?.querySelector<HTMLElement>(`[data-flip="${side}:${tileId}"]`)
+      ?.focus({ preventScroll: true });
+  }, [flippedIds]);
+  const wasFramingRef = useRef<string | null>(null);
+  useEffect(() => {
+    // The button that starts framing disappears, and so does the one that ends it
+    const target = framingId
+      ? `[data-frame="${framingId}"]`
+      : wasFramingRef.current && `[data-reframe="${wasFramingRef.current}"]`;
+    wasFramingRef.current = framingId;
+    if (target) gridRef.current?.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
+  }, [framingId]);
 
   const lines = useMemo(() => getBingoWinningLines(bingo), [bingo]);
   const winningIndices = useMemo(() => {
@@ -109,6 +159,7 @@ export function BingoView({
 
   const toggleFlip = (tileId: string, panX: number) => {
     playPolaroidFlip(panX);
+    flippedTileRef.current = tileId;
     setFlippedIds((prev) => {
       const next = new Set(prev);
       if (next.has(tileId)) next.delete(tileId);
@@ -163,11 +214,11 @@ export function BingoView({
     onChange(nextCard);
   };
 
-  const updateTile = (idx: number, patch: Partial<BingoTile>) => {
-    onChange({
-      ...bingo,
-      tiles: bingo.tiles.map((t, i) => (i === idx ? { ...t, ...patch } : t)),
-    });
+  const updateTile = (idx: number, patch: Partial<BingoTile>, coalesceKey?: string) => {
+    onChange(
+      { ...bingo, tiles: bingo.tiles.map((t, i) => (i === idx ? { ...t, ...patch } : t)) },
+      coalesceKey,
+    );
   };
 
   const toggleWordTag = (idx: number, tile: BingoTile, wordId: string) => {
@@ -188,7 +239,7 @@ export function BingoView({
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-3 sm:px-6 py-5 sm:py-8">
+    <div className="mx-auto w-full max-w-5xl px-3 sm:px-6 pt-4 pb-8 sm:py-8">
       <input
         ref={fileInputRef}
         type="file"
@@ -210,47 +261,47 @@ export function BingoView({
         }`}
       >
         <div
-          className={`transition-colors duration-300 px-2 sm:px-4 pt-1 pb-1 border-b-2 ${
+          className={`transition-colors duration-300 pt-1 border-b-2 ${
             isNight ? 'border-[#ffd166]/45' : 'border-[#231942]'
           } ${lightsOn && !isNight ? 'bg-[#fff9e6]' : lightsOn && isNight ? 'bg-[#130f22]' : 'bg-[#2a2344]'}`}
         >
           <StringLights on={lightsOn} isNight={!lightsOn || isNight} />
         </div>
 
-        <div className="p-4 sm:p-7">
+        <div className="p-3.5 min-[400px]:p-4 sm:p-7">
           {/* Masthead Header — Editorial Double-Rule Gallery Plate */}
           <div
-            className={`masthead-double-rule flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 ${
+            className={`masthead-double-rule flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 ${
               isNight ? 'is-night' : ''
             }`}
           >
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                 <span
-                  className={`font-stamp text-[10px] font-bold uppercase tracking-[0.2em] px-2 py-0.5 rounded-sm ${
+                  className={`font-stamp text-[11px] font-semibold uppercase tracking-[0.1em] px-2 py-0.5 mr-1 rounded-sm ${
                     isNight ? 'bg-[#ffd166] text-[#1b1730]' : 'bg-[#2d63e2] text-white'
                   }`}
                 >
                   Plate 01 · Vision Board
                 </span>
                 <span
-                  className={`font-stamp text-[10px] font-bold ${
+                  className={`font-stamp text-xs font-medium ${
                     isNight ? 'text-[#c8c0dc]' : 'text-[#5a5075]'
                   }`}
                 >
                   {photoCount}/{bingo.tiles.length} photos
                 </span>
                 <span
-                  className={`font-stamp text-[10px] font-bold ${
-                    isNight ? 'text-[#73d4a9]' : 'text-[#2f8562]'
+                  className={`font-stamp text-xs font-semibold ${
+                    isNight ? 'text-[#73d4a9]' : 'text-[#26704f]'
                   }`}
                 >
                   {doneCount} done
                 </span>
                 {missedCount > 0 && (
                   <span
-                    className={`font-stamp text-[10px] font-bold ${
-                      isNight ? 'text-[#ff8f7a]' : 'text-[#d9482d]'
+                    className={`font-stamp text-xs font-semibold ${
+                      isNight ? 'text-[#ff8f7a]' : 'text-[#b8361f]'
                     }`}
                   >
                     {missedCount} did not do
@@ -260,20 +311,21 @@ export function BingoView({
               <input
                 type="text"
                 value={bingo.title}
-                onChange={(e) => onChange({ ...bingo, title: e.target.value })}
+                onChange={(e) => onChange({ ...bingo, title: e.target.value }, 'board-title')}
+                maxLength={TEXT_LIMITS.boardTitle}
                 aria-label="Vision Board title"
-                className={`mt-2 bg-transparent font-editorial text-3xl sm:text-4xl font-bold focus:outline-none w-full ${
+                className={`quiet-input mt-2.5 bg-transparent font-editorial text-[34px] sm:text-5xl font-bold leading-[1.1] tracking-[-0.015em] w-full ${
                   isNight ? 'text-[#faf6ed]' : 'text-[#231942]'
                 }`}
               />
-              <p className={`text-sm mt-1 ${isNight ? 'text-[#c8c0dc]' : 'text-[#5a5075]'}`}>
+              <p className={`text-[15px] leading-relaxed mt-1.5 max-w-[56ch] text-pretty ${isNight ? 'text-[#c8c0dc]' : 'text-[#5a5075]'}`}>
                 {reviewMode
                   ? 'Year-End Review: walk through every picture honestly — green for Done, red for Did not do.'
                   : 'Drop a picture onto each square, tag it to a Mind-Map Word, flip to write its meaning, and reflect when done.'}
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
               {/* Light / Dark Mode Switch for the Vision Board */}
               <button
                 type="button"
@@ -284,7 +336,7 @@ export function BingoView({
                 aria-pressed={isNight}
                 aria-label={isNight ? 'Switch to light mode' : 'Switch to dark mode'}
                 title={isNight ? 'Light mode' : 'Dark mode'}
-                className={`min-h-[42px] px-3 rounded-lg border-2 text-xs font-bold inline-flex items-center gap-1.5 transition-colors ${
+                className={`min-h-[42px] px-2 min-[380px]:px-2.5 sm:px-3 rounded-lg border-2 text-[13px] font-bold inline-flex items-center gap-1.5 transition-colors ${
                   isNight
                     ? 'bg-[#2a2347] text-[#ffd166] border-[#ffd166]/65 hover:bg-[#362d5a]'
                     : 'bg-[#f8f6f0] text-[#231942] border-[#231942] hover:bg-[#ffd166]/50'
@@ -302,11 +354,11 @@ export function BingoView({
                   setReviewMode((v) => !v);
                 }}
                 aria-pressed={reviewMode}
-                className={`min-h-[42px] px-3.5 rounded-lg border-2 text-xs font-bold inline-flex items-center gap-1.5 transition-colors ${
+                className={`min-h-[42px] px-2 min-[380px]:px-2.5 sm:px-3.5 rounded-lg border-2 text-[13px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-[background-color,transform,box-shadow] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none ${
                   reviewMode
-                    ? 'bg-[#f05a3e] text-white border-[#231942]'
+                    ? 'bg-coral-deep hover:bg-coral-deeper text-white border-[#231942]'
                     : 'bg-[#ffd166] text-[#231942] border-[#231942] hover:bg-[#ffdb85]'
-                } shadow-[2px_2px_0_#0b0814]`}
+                } shadow-hard-2`}
               >
                 <ClipboardCheck className="w-4 h-4" />
                 <span>{reviewMode ? 'Exit Review' : 'Year-End Review'}</span>
@@ -322,7 +374,7 @@ export function BingoView({
                   }}
                   aria-expanded={sizeMenuOpen}
                   aria-label="Change grid size"
-                  className={`min-h-[42px] px-3 rounded-lg border-2 font-stamp text-xs font-bold inline-flex items-center gap-1.5 ${
+                  className={`min-h-[42px] px-2 min-[380px]:px-2.5 sm:px-3 rounded-lg border-2 font-stamp text-xs font-bold inline-flex items-center gap-1.5 ${
                     isNight
                       ? 'bg-[#2a2347] text-[#faf6ed] border-[#ffd166]/65 hover:bg-[#362d5a]'
                       : 'bg-[#f8f6f0] text-[#231942] border-[#231942] hover:bg-[#ffd166]/50'
@@ -343,11 +395,12 @@ export function BingoView({
                         aria-hidden="true"
                       />
                       <motion.div
+                        ref={sizeMenuRef}
                         initial={{ opacity: 0, y: 6, scale: 0.96 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 4, scale: 0.97 }}
                         transition={{ duration: 0.14 }}
-                        className={`absolute right-0 mt-2 z-40 w-48 rounded-xl border-2 p-1.5 space-y-1 ${
+                        className={`absolute right-0 mt-2 z-40 w-52 rounded-xl border-2 p-1.5 space-y-1 ${
                           isNight
                             ? 'bg-[#241e3e] text-[#faf6ed] border-[#ffd166]/65 shadow-[4px_4px_0_#0b0814]'
                             : 'bg-white text-[#231942] border-[#231942] shadow-[4px_4px_0_#231942]'
@@ -359,10 +412,11 @@ export function BingoView({
                             type="button"
                             onClick={() => {
                               playSoftTap();
-                              onChange(resizeBingoCard(bingo, opt.size));
+                              if (opt.size !== bingo.size) onChange(resizeBingoCard(bingo, opt.size));
                               setSizeMenuOpen(false);
                             }}
-                            className={`w-full min-h-[38px] px-2.5 rounded-lg text-left flex items-center justify-between text-xs font-bold transition-colors ${
+                            aria-pressed={bingo.size === opt.size}
+                            className={`w-full min-h-[42px] px-2.5 rounded-lg text-left flex items-center justify-between text-xs font-bold transition-colors ${
                               bingo.size === opt.size
                                 ? isNight
                                   ? 'bg-[#ffd166] text-[#1b1730]'
@@ -375,7 +429,7 @@ export function BingoView({
                             <span className="font-stamp">
                               {opt.size}×{opt.size}
                             </span>
-                            <span className="text-[10px] opacity-80">{opt.note}</span>
+                            <span className="text-[11px] opacity-90 font-semibold">{opt.note}</span>
                           </button>
                         ))}
                       </motion.div>
@@ -388,13 +442,13 @@ export function BingoView({
 
           {/* Live Mind-Map Word Filter Strip */}
           {words.length > 0 && (
-            <div className="mt-4 flex flex-wrap items-center gap-1.5">
+            <div className="mt-6 -mx-3.5 px-3.5 min-[400px]:-mx-4 min-[400px]:px-4 sm:mx-0 sm:px-0 flex sm:flex-wrap items-center gap-1.5 overflow-x-auto sm:overflow-visible no-scrollbar py-0.5">
               <span
-                className={`font-stamp text-[10px] font-bold uppercase tracking-wider mr-1 ${
+                className={`text-xs font-semibold mr-1 shrink-0 ${
                   isNight ? 'text-[#c8c0dc]' : 'text-[#5a5075]'
                 }`}
               >
-                Filter:
+                Show
               </span>
               <button
                 type="button"
@@ -402,7 +456,8 @@ export function BingoView({
                   playSoftTap();
                   onWordFilterChange(null);
                 }}
-                className={`min-h-[30px] px-2.5 rounded-full text-xs font-bold border-[1.5px] transition-colors ${
+                aria-pressed={activeWordFilter === null}
+                className={`shrink-0 min-h-[36px] sm:min-h-[32px] px-3 rounded-full text-xs font-bold border-[1.5px] transition-colors ${
                   activeWordFilter === null
                     ? isNight
                       ? 'bg-[#ffd166] text-[#1b1730] border-[#ffd166]'
@@ -425,10 +480,11 @@ export function BingoView({
                       playSoftTap();
                       onWordFilterChange(active ? null : w.id);
                     }}
+                    aria-pressed={active}
                     style={active ? { backgroundColor: w.color } : undefined}
-                    className={`min-h-[30px] px-2.5 rounded-full text-xs font-bold border-[1.5px] inline-flex items-center gap-1.5 transition-colors ${
+                    className={`shrink-0 min-h-[36px] sm:min-h-[32px] px-3 rounded-full text-xs font-bold border-[1.5px] inline-flex items-center gap-1.5 transition-colors ${
                       active
-                        ? 'text-[#231942] border-[#231942] shadow-[1.5px_1.5px_0_#0b0814]'
+                        ? 'text-[#231942] border-[#231942] shadow-hard-2'
                         : isNight
                           ? 'bg-[#2a2347] text-[#faf6ed] border-[#ffd166]/40 hover:bg-[#372d5d]'
                           : 'bg-white text-[#231942] border-[#231942] hover:bg-[#f8f6f0]'
@@ -439,7 +495,7 @@ export function BingoView({
                       style={{ backgroundColor: w.color }}
                     />
                     <span>{w.text}</span>
-                    <span className="font-stamp text-[10px] opacity-70">{count}</span>
+                    <span className="font-stamp text-[11px] opacity-80">{count}</span>
                   </button>
                 );
               })}
@@ -447,8 +503,10 @@ export function BingoView({
           )}
 
           {/* Stacked Green (Done) + Red (Did not do) Progress Bar */}
-          <div className="mt-4 space-y-1.5">
+          <div className={`${words.length > 0 ? 'mt-3.5' : 'mt-7'} space-y-2`}>
             <div
+              role="img"
+              aria-label={`${doneCount} of ${bingo.tiles.length} goals done, ${missedCount} not done`}
               className={`h-3 w-full rounded-full border-[1.5px] overflow-hidden flex ${
                 isNight ? 'bg-[#2b2449] border-[#ffd166]/45' : 'bg-[#f0ece3] border-[#231942]'
               }`}
@@ -468,14 +526,14 @@ export function BingoView({
             </div>
             {reviewMode && (
               <div
-                className={`flex items-center justify-between text-[11px] font-stamp font-semibold ${
+                className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs font-stamp font-semibold ${
                   isNight ? 'text-[#c8c0dc]' : 'text-[#5a5075]'
                 }`}
               >
-                <span className={isNight ? 'text-[#73d4a9]' : 'text-[#2f8562]'}>
+                <span className={isNight ? 'text-[#73d4a9]' : 'text-[#26704f]'}>
                   ■ {doneCount} Done ({donePct}%)
                 </span>
-                <span className={isNight ? 'text-[#ff8f7a]' : 'text-[#d9482d]'}>
+                <span className={isNight ? 'text-[#ff8f7a]' : 'text-[#b8361f]'}>
                   ■ {missedCount} Did not do ({missedPct}%)
                 </span>
                 <span>□ {bingo.tiles.length - doneCount - missedCount} Open</span>
@@ -487,7 +545,7 @@ export function BingoView({
             <motion.div
               initial={{ opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
-              className="mt-4 px-4 py-2.5 rounded-xl bg-[#231942] text-[#ffd166] text-sm font-bold flex items-center gap-2 border-2 border-[#231942]"
+              className="mt-4 px-4 py-2.5 rounded-xl bg-[#231942] text-[#ffd166] text-sm font-bold flex items-center gap-2 border-2 border-line"
             >
               <Sparkles className="w-4 h-4 text-[#f05a3e]" />
               <span>
@@ -500,13 +558,14 @@ export function BingoView({
 
           {/* Photo-Flip Vision Board Grid */}
           <div
-            className="mt-7 grid gap-3.5 sm:gap-5"
-            style={{
-              gridTemplateColumns:
-                bingo.size === 5
-                  ? 'repeat(auto-fill, minmax(146px, 1fr))'
-                  : `repeat(${bingo.size}, minmax(0, 1fr))`,
-            }}
+            ref={gridRef}
+            className={`mt-6 sm:mt-7 grid grid-cols-2 gap-3 min-[400px]:gap-3.5 sm:gap-5 ${
+              bingo.size === 5
+                ? 'sm:grid-cols-[repeat(auto-fill,minmax(146px,1fr))]'
+                : bingo.size === 4
+                  ? 'md:grid-cols-4'
+                  : 'sm:grid-cols-3'
+            }`}
           >
             {bingo.tiles.map((tile, idx) => {
               const status = getTileStatus(tile);
@@ -525,13 +584,20 @@ export function BingoView({
               return (
                 <motion.div
                   key={tile.id}
+                  role="group"
+                  aria-label={`Goal ${idx + 1}: ${tile.label || 'untitled'}`}
                   animate={
                     justStamped
                       ? { scale: [1, 0.94, 1.04, 1], opacity: matchesFilter ? 1 : 0.28 }
                       : { scale: 1, opacity: matchesFilter ? 1 : 0.28 }
                   }
                   transition={{ duration: 0.24 }}
-                  className="flip-stage aspect-square min-h-[138px]"
+                  className={`flip-stage min-w-0 sm:aspect-square ${
+                    // On the two-column phone grid an odd last goal spans the row
+                    bingo.tiles.length % 2 === 1 && idx === bingo.tiles.length - 1
+                      ? 'max-sm:col-span-2 max-sm:aspect-[8/5]'
+                      : 'max-sm:aspect-[4/5]'
+                  }`}
                   onDragOver={(e) => {
                     e.preventDefault();
                     setDragOverId(tile.id);
@@ -543,25 +609,19 @@ export function BingoView({
                     setDragOverId(null);
                     const f = e.dataTransfer.files?.[0];
                     if (f) onUploadTilePhoto(tile.id, f);
+                    else onNotify('Save that picture to your device first, then drop the file here.');
                   }}
                 >
                   <div className={`flip-inner relative w-full h-full ${isFlipped ? 'is-flipped' : ''}`}>
                     {/* FRONT: Photo + Word Tags + Drag-to-Frame + Green/Red Overlay */}
                     <div
-                      role="button"
-                      tabIndex={0}
+                      // A click anywhere flips the card. Keyboard and screen reader users have the Flip button.
+                      inert={isFlipped}
                       onClick={() => {
                         if (framingId === tile.id) return;
                         toggleFlip(tile.id, panX);
                       }}
-                      onKeyDown={(e) => {
-                        if (e.target !== e.currentTarget || framingId === tile.id) return;
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          toggleFlip(tile.id, panX);
-                        }
-                      }}
-                      className={`flip-face absolute inset-0 rounded-xl border-2 overflow-hidden flex flex-col transition-all ${
+                      className={`flip-face goal-front absolute inset-0 rounded-xl border-2 overflow-hidden flex flex-col transition-[transform,box-shadow,background-color] duration-200 ${
                         framingId === tile.id
                           ? 'ring-4 ring-[#ffd166] bg-[#231942] border-[#ffd166] cursor-grab active:cursor-grabbing'
                           : isDragOver
@@ -569,14 +629,38 @@ export function BingoView({
                             : inLine
                               ? 'bg-[#ffd166] border-[#231942] shadow-[4px_4px_0_#0b0814] cursor-pointer'
                               : isNight
-                                ? 'bg-[#262044] border-[#ffd166]/45 shadow-[3px_3px_0_#0b0814] hover:-translate-y-0.5 cursor-pointer'
-                                : 'bg-[#f8f6f0] border-[#231942] shadow-[3px_3px_0_#231942] hover:-translate-y-0.5 cursor-pointer'
+                                ? 'bg-[#262044] border-[#ffd166]/45 shadow-hard-3 hover:-translate-x-px hover:-translate-y-0.5 hover:shadow-hard-5 cursor-pointer'
+                                : 'bg-[#f8f6f0] border-[#231942] shadow-hard-3 hover:-translate-x-px hover:-translate-y-0.5 hover:shadow-hard-5 cursor-pointer'
                       }`}
                     >
                       <div
                         className={`relative flex-1 min-h-0 flex flex-col overflow-hidden ${
                           framingId === tile.id ? 'touch-none' : ''
                         }`}
+                        data-frame={tile.id}
+                        tabIndex={framingId === tile.id ? 0 : undefined}
+                        role={framingId === tile.id ? 'group' : undefined}
+                        aria-label={
+                          framingId === tile.id
+                            ? 'Photo framing. Use the arrow keys to move the photo.'
+                            : undefined
+                        }
+                        onKeyDown={(e) => {
+                          const step = ARROW_PAN[e.key];
+                          if (framingId !== tile.id || !step) return;
+                          e.preventDefault();
+                          updateTile(
+                            idx,
+                            {
+                              mediaPosX: clampPercent(tile.mediaPosX + step[0]),
+                              mediaPosY: clampPercent(tile.mediaPosY + step[1]),
+                            },
+                            `frame-keys:${tile.id}`,
+                          );
+                        }}
+                        onPointerCancel={() => {
+                          panDragRef.current = null;
+                        }}
                         onPointerDown={(e) => {
                           if (framingId !== tile.id) return;
                           e.stopPropagation();
@@ -594,6 +678,7 @@ export function BingoView({
                             startY: e.clientY,
                             origX: tile.mediaPosX ?? 50,
                             origY: tile.mediaPosY ?? 50,
+                            gesture: `frame:${tile.id}:${e.timeStamp}`,
                           };
                         }}
                         onPointerMove={(e) => {
@@ -603,9 +688,14 @@ export function BingoView({
                           const rect = e.currentTarget.getBoundingClientRect();
                           const scaleX = (e.clientX - drag.startX) / Math.max(40, rect.width);
                           const scaleY = (e.clientY - drag.startY) / Math.max(40, rect.height);
-                          const nextX = Math.max(0, Math.min(100, Math.round(drag.origX - scaleX * 120)));
-                          const nextY = Math.max(0, Math.min(100, Math.round(drag.origY - scaleY * 120)));
-                          updateTile(idx, { mediaPosX: nextX, mediaPosY: nextY });
+                          updateTile(
+                            idx,
+                            {
+                              mediaPosX: clampPercent(drag.origX - scaleX * 120),
+                              mediaPosY: clampPercent(drag.origY - scaleY * 120),
+                            },
+                            drag.gesture,
+                          );
                         }}
                         onPointerUp={(e) => {
                           const drag = panDragRef.current;
@@ -628,7 +718,7 @@ export function BingoView({
                             {tileWords.slice(0, 2).map((w) => (
                               <span
                                 key={w.id}
-                                className="font-stamp text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-[#231942] shadow-sm text-[#231942]"
+                                className="font-stamp text-[10px] font-semibold px-2 py-0.5 rounded-full border border-[#231942] text-[#231942]"
                                 style={{ backgroundColor: w.color }}
                               >
                                 {w.text}
@@ -655,20 +745,20 @@ export function BingoView({
                             />
                             {framingId === tile.id ? (
                               <div className="pointer-events-none absolute top-1.5 inset-x-1.5 flex justify-center">
-                                <span className="font-stamp text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#231942]/85 text-[#ffd166]">
+                                <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#231942]/85 text-[#ffd166]">
                                   Drag to frame
                                 </span>
                               </div>
                             ) : (
                               <div
-                                className="absolute inset-x-0 bottom-0 px-2.5 pb-2 pt-10"
+                                className="absolute inset-x-0 bottom-0 z-[1] px-2.5 sm:px-3 pb-2 sm:pb-2.5 pt-8"
                                 style={{
                                   background:
                                     'linear-gradient(to top, rgba(19, 13, 38, 0.94) 0%, rgba(19, 13, 38, 0.72) 56%, rgba(19, 13, 38, 0) 100%)',
                                 }}
                               >
                                 <p
-                                  className="text-xs font-bold text-white leading-tight line-clamp-2"
+                                  className="text-[13px] sm:text-sm font-bold text-white leading-tight line-clamp-2"
                                   style={{
                                     textShadow:
                                       '0 1px 3px rgba(11, 8, 20, 0.95), 0 0 10px rgba(11, 8, 20, 0.65)',
@@ -680,16 +770,24 @@ export function BingoView({
                             )}
                           </div>
                         ) : (
-                          <div className="flex-1 flex flex-col items-center justify-center p-2.5 text-center gap-1.5">
+                          <div className="photo-corners relative flex-1 flex flex-col justify-center p-4 sm:p-5 text-center">
                             <span
-                              className={`font-stamp text-[10px] font-bold ${
-                                isNight ? 'text-[#ffd166]/85' : 'text-[#2d63e2]/80'
+                              className={`font-stamp text-[11px] font-semibold absolute top-2.5 inset-x-0 ${
+                                status === 'pending' ? '' : 'invisible'
+                              } ${
+                                inLine ? 'text-[#231942]' : isNight ? 'text-[#ffd166]' : 'text-[#2d63e2]'
                               }`}
                             >
-                              {String(idx + 1).padStart(2, '0')}
+                              {idx + 1}
                             </span>
                             <span
-                              className={`font-sans text-xs sm:text-sm font-bold leading-snug line-clamp-3 ${
+                              className={`relative z-[1] font-editorial font-semibold leading-[1.15] text-balance ${
+                                status === 'pending' ? 'line-clamp-4' : 'line-clamp-3 mt-auto'
+                              } ${
+                                bingo.size === 3
+                                  ? 'text-lg sm:text-xl md:text-[22px]'
+                                  : 'text-lg sm:text-base'
+                              } ${
                                 isNight && !inLine ? 'text-[#faf6ed]' : 'text-[#231942]'
                               }`}
                             >
@@ -702,36 +800,50 @@ export function BingoView({
                           <motion.div
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
-                            className="pointer-events-none absolute inset-0 bg-[#46a87e]/60 flex items-center justify-center"
+                            className="pointer-events-none absolute inset-0 bg-[#46a87e]/50"
+                          />
+                        )}
+                        {framingId !== tile.id && status === 'done' && (
+                          <div
+                            className={`pointer-events-none absolute inset-x-0 z-[2] flex justify-center ${
+                              imgUrl ? 'top-[22%]' : 'top-[12%]'
+                            }`}
                           >
                             <span
                               style={{ rotate: `${tile.stampRotation}deg` }}
-                              className="font-stamp text-xs font-black px-2.5 py-1 rounded-md bg-white/95 text-[#1f6b4b] border-2 border-[#1f6b4b] shadow-[2px_2px_0_#231942]"
+                              className="stamp-land font-stamp text-sm font-bold px-3 py-1 rounded-md bg-white text-[#1f6b4b] border-2 border-[#1f6b4b] shadow-[2px_2px_0_#231942]"
                             >
                               {tile.stampStyle === 'wax' ? 'YAY! ★' : 'DONE ✓'}
                             </span>
-                          </motion.div>
+                          </div>
                         )}
 
                         {framingId !== tile.id && status === 'missed' && (
                           <motion.div
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
-                            className="pointer-events-none absolute inset-0 bg-[#f05a3e]/[0.62] flex items-center justify-center"
+                            className="pointer-events-none absolute inset-0 bg-[#f05a3e]/50"
+                          />
+                        )}
+                        {framingId !== tile.id && status === 'missed' && (
+                          <div
+                            className={`pointer-events-none absolute inset-x-0 z-[2] flex justify-center ${
+                              imgUrl ? 'top-[22%]' : 'top-[12%]'
+                            }`}
                           >
                             <span
                               style={{ rotate: `${tile.stampRotation}deg` }}
-                              className="font-stamp text-[11px] font-black px-2 py-1 rounded-md bg-white/95 text-[#b32f18] border-2 border-[#b32f18] shadow-[2px_2px_0_#231942]"
+                              className="font-stamp text-xs font-bold px-2.5 py-1 rounded-md stamp-land bg-white text-[#b32f18] border-2 border-[#b32f18] shadow-[2px_2px_0_#231942]"
                             >
                               DID NOT DO
                             </span>
-                          </motion.div>
+                          </div>
                         )}
                       </div>
 
                       {/* Bottom Action Bar */}
                       <div
-                        className={`flex items-center justify-between gap-1 px-1.5 py-1 border-t-[1.5px] ${
+                        className={`flex items-center justify-between gap-0.5 sm:gap-1 px-1 sm:px-1.5 py-1 border-t-[1.5px] ${
                           isNight && framingId !== tile.id && !inLine
                             ? 'bg-[#1c1733] border-[#ffd166]/35 text-[#faf6ed]'
                             : framingId === tile.id || inLine
@@ -748,10 +860,10 @@ export function BingoView({
                                 playSoftTap(panX);
                                 updateTile(idx, {
                                   mediaZoom: Math.max(1, Number(((tile.mediaZoom ?? 1) - 0.2).toFixed(1))),
-                                });
+                                }, `zoom:${tile.id}`);
                               }}
                               aria-label="Zoom out photo"
-                              className="min-w-[28px] min-h-[28px] rounded bg-white border border-[#231942] font-stamp text-xs font-bold"
+                              className="min-w-[36px] min-h-[34px] rounded-md bg-white text-[#231942] border border-[#231942] font-stamp text-sm font-bold"
                             >
                               −
                             </button>
@@ -761,7 +873,7 @@ export function BingoView({
                                 playPaperSettle(panX);
                                 setFramingId(null);
                               }}
-                              className="flex-1 min-h-[28px] rounded bg-[#231942] text-[#ffd166] font-stamp text-[10px] font-bold"
+                              className="flex-1 min-h-[34px] rounded-md bg-[#231942] text-[#ffd166] text-xs font-bold"
                             >
                               Done
                             </button>
@@ -771,10 +883,10 @@ export function BingoView({
                                 playSoftTap(panX);
                                 updateTile(idx, {
                                   mediaZoom: Math.min(2.4, Number(((tile.mediaZoom ?? 1) + 0.2).toFixed(1))),
-                                });
+                                }, `zoom:${tile.id}`);
                               }}
                               aria-label="Zoom in photo"
-                              className="min-w-[28px] min-h-[28px] rounded bg-white border border-[#231942] font-stamp text-xs font-bold"
+                              className="min-w-[36px] min-h-[34px] rounded-md bg-white text-[#231942] border border-[#231942] font-stamp text-sm font-bold"
                             >
                               +
                             </button>
@@ -786,7 +898,7 @@ export function BingoView({
                               onClick={() => setTileStatus(tile, idx, 'done')}
                               aria-pressed={status === 'done'}
                               aria-label={`Mark ${tile.label} done`}
-                              className={`flex-1 min-h-[30px] rounded-md font-stamp text-[10px] font-bold border border-[#231942] inline-flex items-center justify-center gap-0.5 transition-colors ${
+                              className={`flex-1 min-h-[36px] sm:min-h-[32px] rounded-md text-xs font-bold border border-[#231942] inline-flex items-center justify-center gap-0.5 transition-colors ${
                                 status === 'done'
                                   ? 'bg-[#46a87e] text-[#14201b]'
                                   : 'bg-[#ebf6ef] text-[#1f6b4b] hover:bg-[#46a87e]/40'
@@ -800,9 +912,9 @@ export function BingoView({
                               onClick={() => setTileStatus(tile, idx, 'missed')}
                               aria-pressed={status === 'missed'}
                               aria-label={`Mark ${tile.label} did not do`}
-                              className={`flex-1 min-h-[30px] rounded-md font-stamp text-[10px] font-bold border border-[#231942] inline-flex items-center justify-center gap-0.5 transition-colors ${
+                              className={`flex-1 min-h-[36px] sm:min-h-[32px] rounded-md text-xs font-bold border border-[#231942] inline-flex items-center justify-center gap-0.5 transition-colors ${
                                 status === 'missed'
-                                  ? 'bg-[#f05a3e] text-white'
+                                  ? 'bg-coral-deep text-white'
                                   : 'bg-[#fde9e5] text-[#b32f18] hover:bg-[#f05a3e]/35'
                               }`}
                             >
@@ -818,7 +930,7 @@ export function BingoView({
                                 onClick={() => triggerUploadFor(tile.id)}
                                 aria-label={`Add photo to ${tile.label}`}
                                 title="Add/swap photo"
-                                className={`min-w-[28px] min-h-[28px] rounded-md inline-flex items-center justify-center ${
+                                className={`min-w-6 min-[400px]:min-w-7 min-h-[36px] sm:min-h-[32px] rounded-md inline-flex items-center justify-center transition-colors ${
                                   isNight && !inLine
                                     ? 'text-[#faf6ed] hover:bg-white/15'
                                     : 'text-[#231942] hover:bg-[#d7ecfa]'
@@ -833,9 +945,10 @@ export function BingoView({
                                     playSoftTap(panX);
                                     setFramingId(tile.id);
                                   }}
+                                  data-reframe={tile.id}
                                   aria-label={`Reposition photo in ${tile.label}`}
                                   title="Drag to frame photo"
-                                  className={`min-w-[28px] min-h-[28px] rounded-md inline-flex items-center justify-center ${
+                                  className={`min-w-6 min-[400px]:min-w-7 min-h-[36px] sm:min-h-[32px] rounded-md inline-flex items-center justify-center transition-colors ${
                                     isNight && !inLine
                                       ? 'text-[#faf6ed] hover:bg-white/15'
                                       : 'text-[#231942] hover:bg-[#ffd166]'
@@ -852,25 +965,26 @@ export function BingoView({
                               aria-pressed={status === 'done'}
                               aria-label={status === 'done' ? `Unstamp ${tile.label}` : `Stamp ${tile.label} complete`}
                               title={status === 'done' ? 'Clear Done' : 'Mark Done'}
-                              className={`min-h-[28px] px-2 rounded-md font-stamp text-[10px] font-bold border transition-colors ${
+                              className={`min-h-[34px] sm:min-h-[30px] px-1.5 min-[400px]:px-2 rounded-md text-xs font-bold border transition-colors ${
                                 status === 'done'
                                   ? 'bg-[#46a87e] text-[#14201b] border-[#231942]'
                                   : status === 'missed'
-                                    ? 'bg-[#f05a3e] text-white border-[#231942]'
+                                    ? 'bg-coral-deep text-white border-[#231942]'
                                     : isNight && !inLine
                                       ? 'bg-[#2c254d] text-[#faf6ed] border-[#ffd166]/45 hover:bg-[#ffd166] hover:text-[#1b1730]'
                                       : 'bg-[#f8f6f0] text-[#231942] border-[#231942] hover:bg-[#ffd166]'
                               }`}
                             >
-                              {status === 'done' ? 'DONE' : status === 'missed' ? 'NO' : 'DONE?'}
+                              {status === 'done' ? 'Done' : status === 'missed' ? 'No' : 'Done?'}
                             </button>
 
                             <button
                               type="button"
+                              data-flip={`front:${tile.id}`}
                               onClick={() => toggleFlip(tile.id, panX)}
                               aria-label={`Flip ${tile.label}`}
                               title="Flip to see note & tags"
-                              className={`min-w-[28px] min-h-[28px] rounded-md inline-flex items-center justify-center ${
+                              className={`min-w-6 min-[400px]:min-w-7 min-h-[36px] sm:min-h-[32px] rounded-md inline-flex items-center justify-center transition-colors ${
                                 isNight && !inLine
                                   ? 'text-[#faf6ed] hover:bg-white/15'
                                   : 'text-[#231942] hover:bg-[#ffd166]'
@@ -885,15 +999,16 @@ export function BingoView({
 
                     {/* BACK: Goal Title + Meaning + Word Tagging + Journal Reflection */}
                     <div
-                      className={`flip-face flip-face-back absolute inset-0 rounded-xl border-2 p-2.5 flex flex-col gap-1.5 overflow-y-auto ${
+                      inert={!isFlipped}
+                      className={`flip-face flip-face-back absolute inset-0 rounded-xl border-2 p-2 sm:p-2.5 flex flex-col gap-1.5 overflow-y-auto no-scrollbar ${
                         isNight
                           ? 'bg-[#2a2347] text-[#faf6ed] border-[#ffd166] shadow-[3px_3px_0_#0b0814]'
                           : 'bg-[#ffd166] text-[#231942] border-[#231942] shadow-[3px_3px_0_#231942]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1 shrink-0">
-                        <span className="font-stamp text-[9px] font-bold uppercase tracking-wider">
-                          Goal #{idx + 1}
+                        <span className="font-stamp text-[11px] font-semibold">
+                          Goal {idx + 1}
                         </span>
                         <div className="flex items-center gap-0.5">
                           <button
@@ -902,18 +1017,20 @@ export function BingoView({
                               playSoftTap(panX);
                               updateTile(idx, { stampStyle: tile.stampStyle === 'ink' ? 'wax' : 'ink' });
                             }}
-                            className="px-1.5 py-0.5 rounded text-[10px] font-stamp font-bold hover:bg-black/10"
+                            aria-label={`Badge style: ${tile.stampStyle === 'wax' ? 'YAY' : 'DONE'}. Switch badge style`}
+                            className="w-7 h-7 rounded-full text-xs font-bold hover:bg-black/10"
                             title={`Badge style: ${tile.stampStyle === 'wax' ? 'YAY! ★' : 'DONE ✓'}`}
                           >
                             {tile.stampStyle === 'wax' ? '★' : '◎'}
                           </button>
                           <button
                             type="button"
+                            data-flip={`back:${tile.id}`}
                             onClick={() => toggleFlip(tile.id, panX)}
                             aria-label={`Flip back ${tile.label}`}
-                            className="w-6 h-6 rounded-full hover:bg-black/10 inline-flex items-center justify-center"
+                            className="w-7 h-7 rounded-full hover:bg-black/10 inline-flex items-center justify-center"
                           >
-                            <RotateCcw className="w-3 h-3" />
+                            <RotateCcw className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
@@ -921,10 +1038,11 @@ export function BingoView({
                       <input
                         type="text"
                         value={tile.label}
-                        onChange={(e) => updateTile(idx, { label: e.target.value })}
+                        onChange={(e) => updateTile(idx, { label: e.target.value }, `label:${tile.id}`)}
+                        maxLength={TEXT_LIMITS.goalLabel}
                         aria-label={`Goal ${idx + 1} title`}
                         placeholder="Goal title…"
-                        className={`w-full shrink-0 rounded border px-1.5 py-1 text-xs font-bold focus:outline-none ${
+                        className={`w-full shrink-0 rounded border px-2 py-1 text-[13px] font-bold focus:outline-none ${
                           isNight
                             ? 'bg-[#1a1530] text-[#faf6ed] border-[#ffd166]/45 focus:border-[#ffd166]'
                             : 'bg-white/85 text-[#231942] border-[#231942]/40 focus:border-[#231942]'
@@ -933,10 +1051,11 @@ export function BingoView({
 
                       <textarea
                         value={tile.backNote}
-                        onChange={(e) => updateTile(idx, { backNote: e.target.value })}
+                        onChange={(e) => updateTile(idx, { backNote: e.target.value }, `note:${tile.id}`)}
+                        maxLength={TEXT_LIMITS.goalNote}
                         placeholder="What does this picture mean for 2027?"
                         aria-label={`Goal ${idx + 1} meaning`}
-                        className={`flex-1 min-h-[42px] w-full resize-none rounded border p-1.5 text-[11px] leading-snug focus:outline-none ${
+                        className={`flex-1 min-h-[42px] w-full resize-none rounded border px-2 py-1.5 text-xs leading-snug focus:outline-none ${
                           isNight
                             ? 'bg-[#1a1530] text-[#faf6ed] border-[#ffd166]/35 placeholder:text-[#9c92b8] focus:border-[#ffd166]'
                             : 'bg-white/80 text-[#231942] border-[#231942]/30 placeholder:text-[#5a5075] focus:border-[#231942]'
@@ -953,9 +1072,10 @@ export function BingoView({
                                 key={w.id}
                                 type="button"
                                 onClick={() => toggleWordTag(idx, tile, w.id)}
+                                aria-pressed={selected}
                                 style={selected ? { backgroundColor: w.color } : undefined}
-                                className={`px-1.5 py-0.5 rounded-full text-[9px] font-stamp font-bold border border-[#231942] transition-colors ${
-                                  selected ? 'text-[#231942]' : 'bg-white/75 text-[#5a5075]'
+                                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border border-[#231942] transition-colors ${
+                                  selected ? 'text-[#231942]' : 'bg-white/80 text-[#4a4166]'
                                 }`}
                               >
                                 {selected ? `✓ ${w.text}` : `+ ${w.text}`}
@@ -970,7 +1090,8 @@ export function BingoView({
                         <button
                           type="button"
                           onClick={() => setTileStatus(tile, idx, 'done')}
-                          className={`flex-1 py-0.5 rounded text-[9px] font-stamp font-bold border border-[#231942] ${
+                          aria-pressed={status === 'done'}
+                          className={`flex-1 min-h-[26px] rounded text-[11px] font-bold border border-[#231942] ${
                             status === 'done' ? 'bg-[#46a87e] text-[#14201b]' : 'bg-white/85 text-[#1f6b4b]'
                           }`}
                         >
@@ -979,8 +1100,9 @@ export function BingoView({
                         <button
                           type="button"
                           onClick={() => setTileStatus(tile, idx, 'missed')}
-                          className={`flex-1 py-0.5 rounded text-[9px] font-stamp font-bold border border-[#231942] ${
-                            status === 'missed' ? 'bg-[#f05a3e] text-white' : 'bg-white/85 text-[#b32f18]'
+                          aria-pressed={status === 'missed'}
+                          className={`flex-1 min-h-[26px] rounded text-[11px] font-bold border border-[#231942] ${
+                            status === 'missed' ? 'bg-coral-deep text-white' : 'bg-white/85 text-[#b32f18]'
                           }`}
                         >
                           × Didn&apos;t
@@ -995,7 +1117,7 @@ export function BingoView({
                             playSoftTap(panX);
                             onEditJournal(tile);
                           }}
-                          className="text-[10px] font-bold inline-flex items-center gap-0.5 hover:text-[#2d63e2]"
+                          className="text-[11px] font-bold inline-flex items-center gap-1 hover:underline"
                         >
                           <BookOpen className="w-3 h-3" />
                           <span>{tile.completionJournal?.entry ? 'Edit reflection' : 'Journal note'}</span>
@@ -1009,7 +1131,7 @@ export function BingoView({
                               onRemoveTilePhoto(tile.id);
                             }}
                             aria-label="Remove tile photo"
-                            className="text-[10px] font-bold text-[#9a1b21] inline-flex items-center gap-0.5 hover:underline"
+                            className={`text-[11px] font-bold inline-flex items-center gap-1 hover:underline ${isNight ? 'text-[#ff9d8a]' : 'text-[#9a1b21]'}`}
                           >
                             <Trash2 className="w-3 h-3" />
                             <span>Clear</span>
@@ -1018,7 +1140,7 @@ export function BingoView({
                           <button
                             type="button"
                             onClick={() => triggerUploadFor(tile.id)}
-                            className="text-[10px] font-bold underline hover:text-[#2d63e2]"
+                            className="text-[11px] font-bold underline underline-offset-2"
                           >
                             + Photo
                           </button>

@@ -12,7 +12,7 @@ A calm, playful, local-first **2027 Vision Board Studio** designed as an editori
 
 ### 2. 2027 Vision Board (`Vision Board` tab)
 - **Light & Dark Mode:** Dedicated **`Dark` / `Light`** button right on the Vision Board header switches the entire card, tiles, flip-backs, borders, filter chips, progress bar, and all text colors cleanly (synced with the top **Palette** menu: *Newsprint*, *Riso Mint*, *Butter Zine*, *Night Issue*).
-- **Collapsed Grid Size Picker:** Defaults to a focused **`3×3`** grid (9 goals); **`4×4`** and **`5×5`** stay hidden inside the compact size dropdown until you want to expand.
+- **Collapsed Grid Size Picker:** Defaults to a focused **`3×3`** grid (9 goals); **`4×4`** and **`5×5`** stay hidden inside the compact size dropdown until you want to expand. Goals that do not fit a smaller grid are kept and return when the grid grows again.
 - **Photo-Flip Goal Cards:** Drop, upload, or drag a JPEG/PNG/WebP image onto any square (EXIF stripped via Canvas compression, SVG blocked). Use the **`Move`** icon to **drag-to-frame** which part of the picture shows and zoom **`−` / `+`** (`1×`–`2.4×`).
 - **3D Flip Back:** Edit goal title, write what the picture means, tag to **Mind-Map Words**, switch badge style (`DONE ✓` / `YAY! ★`), and edit completion reflections.
 - **Year-End Review Mode:** Toggle **`Year-End Review`** at the end of 2027 to mark every goal **Done** (**green overlay**) or **Did not do** (**red overlay**) with a stacked green/red progress bar.
@@ -26,12 +26,17 @@ A calm, playful, local-first **2027 Vision Board Studio** designed as an editori
 - **Auto-Updated Markdown Year Log:** Captures Mind-Map Words, reminder notes, relationships graph, Vision Board goals + statuses + photo flags + meanings + completion journal reflections, Weekly habits/reflections, and a debounced chronological activity log.
 - **`Copy .md`**, **`Copy + AI Summary Prompt`**, and **`Download .md`** work in every browser.
 - **Optional File Auto-Sync (Chrome / Edge):** Link a local `.md` file via the File System Access API for automatic on-disk writes (~1.2s debounce).
-- **Seasonal Snapshots, Printable Poster PNG (`A4` / `US Letter`) & Full `.mip2027.json` Backup Export/Import** (with embedded compressed media and storage quota readout).
+- **Seasonal Snapshots, Printable Poster PNG of your Vision Board (`A4` / `US Letter`) & Full `.mip2027.json` Backup Export/Import** (with embedded compressed media and storage quota readout).
 
 ### 5. Time Capsule, Page Guide & Foley Audio
 - **Perforated `DO NOT PEEK` Time Capsule Letter:** Seal a letter to Dec 31, 2027 with live countdown and gentle tear-strip early open. While sealed, its body text is **never** included in `YEAR_LOG_2027.md`.
 - **Context-Aware `? Guide` Button:** Available on every tab (and directly inside the Weekly Check-In header).
 - **Procedural Foley & Ambience Studio:** 24+ organic Web Audio sounds with micro-pitch variance and stereo panning, plus optional **Hearth**, **Rain**, and **Vinyl** ambient loops.
+
+### 6. Keyboard & Undo
+- **Undo / redo** (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`) covers goals, words, notes, habits, and reflections. A burst of typing or one drag is one step. Undo never takes back the Time Capsule letter, except after a snapshot restore or a backup import.
+- **Mind map:** `Tab` to a Word or Note, arrow keys move it, `Delete` removes it. **Photo framing:** arrow keys move the photo.
+- **Dialogs and menus** close with `Esc` and return focus to where you were.
 
 ## Commands
 ```bash
@@ -43,9 +48,14 @@ npm run test
 npm run build
 ```
 
+## How saving works
+- Edits are saved about 0.3 seconds after you stop, and at once when the page is hidden or closed.
+- Saved data that no longer matches the expected shape is repaired field by field. The untouched original is kept in IndexedDB under `mip2027:board:rescue`.
+- Two open tabs keep each other up to date.
+
 ## Notes & Known Limitations
 - **Local-only storage:** All data lives in IndexedDB (`mip2027:*`). Use **Archive → Export Backup** periodically so you keep a portable copy.
-- **File auto-sync:** Silent writes to disk require Chrome or Edge (File System Access API) and may ask to reconnect after reloading the browser.
+- **File auto-sync:** Silent writes to disk require Chrome or Edge (File System Access API) and remember the linked file, and may ask to reconnect after reloading the browser.
 - **iOS Silent Mode:** The hardware Silent switch mutes Web Audio by default on iOS Safari.
 - **Time Capsule date lock:** Uses your local device clock as a mindful ritual (not cryptographic encryption).
 - **Poster export memory:** `A4`/`Letter` renders at `300 DPI` with an automatic `150 DPI` fallback on memory-constrained devices.

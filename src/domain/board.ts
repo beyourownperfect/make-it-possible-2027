@@ -1,5 +1,20 @@
 import { z } from 'zod';
 
+/** Text lengths the saved board accepts. Inputs use the same numbers, so nothing typed is rejected later. */
+export const TEXT_LIMITS = {
+  boardTitle: 60,
+  goalLabel: 90,
+  goalNote: 600,
+  journalEntry: 2000,
+  mindMapText: 200,
+  habitTitle: 60,
+  reflection: 240,
+  capsuleBody: 4000,
+  capsuleSignature: 80,
+  snapshotLabel: 60,
+  activitySummary: 300,
+} as const;
+
 export const SurfaceIdSchema = z.enum(['newsprint', 'riso-mint', 'butter', 'night']);
 export type SurfaceId = z.infer<typeof SurfaceIdSchema>;
 
@@ -160,19 +175,19 @@ export type BingoStatus = z.infer<typeof BingoStatusSchema>;
 
 export const CompletionJournalSchema = z.object({
   prompt: z.string().max(240),
-  entry: z.string().max(2000),
+  entry: z.string().max(TEXT_LIMITS.journalEntry),
   completedAt: z.string(),
 });
 export type CompletionJournal = z.infer<typeof CompletionJournalSchema>;
 
 export const BingoTileSchema = z.object({
   id: z.string().min(1),
-  label: z.string().max(90),
+  label: z.string().max(TEXT_LIMITS.goalLabel),
   mediaId: z.string().nullable().default(null),
   mediaPosX: z.number().min(0).max(100).default(50),
   mediaPosY: z.number().min(0).max(100).default(50),
   mediaZoom: z.number().min(1).max(2.4).default(1),
-  backNote: z.string().max(600).default(''),
+  backNote: z.string().max(TEXT_LIMITS.goalNote).default(''),
   wordIds: z.array(z.string()).max(6).default([]),
   completionJournal: CompletionJournalSchema.nullable().default(null),
   status: BingoStatusSchema.optional(),
@@ -186,8 +201,10 @@ export type BingoTile = z.infer<typeof BingoTileSchema>;
 
 export const BingoCardSchema = z.object({
   size: z.union([z.literal(3), z.literal(4), z.literal(5)]),
-  title: z.string().max(60),
+  title: z.string().max(TEXT_LIMITS.boardTitle),
   tiles: z.array(BingoTileSchema),
+  // Goals that do not fit the current grid size. They come back when the grid grows again.
+  parkedTiles: z.array(BingoTileSchema).default([]),
 });
 export type BingoCard = z.infer<typeof BingoCardSchema>;
 
@@ -197,7 +214,7 @@ export const MINDMAP_HEIGHT = 900;
 export const MindMapNodeSchema = z.object({
   id: z.string().min(1),
   kind: z.enum(['root', 'category', 'note']),
-  text: z.string().max(200),
+  text: z.string().max(TEXT_LIMITS.mindMapText),
   x: z.number(),
   y: z.number(),
   scale: z.number().min(0.7).max(2.0).default(1),
@@ -222,7 +239,8 @@ export type MindMapState = z.infer<typeof MindMapStateSchema>;
 
 export const WeeklyHabitSchema = z.object({
   id: z.string().min(1),
-  title: z.string().min(1).max(60),
+  // May be empty while someone is retyping the name.
+  title: z.string().max(TEXT_LIMITS.habitTitle),
   cue: z.string().max(80).default(''),
   wordId: z.string().nullable().default(null),
   targetPerWeek: z.number().int().min(1).max(7).default(4),
@@ -232,8 +250,8 @@ export const WeeklyHabitSchema = z.object({
 export type WeeklyHabit = z.infer<typeof WeeklyHabitSchema>;
 
 export const WeeklyReflectionSchema = z.object({
-  focus: z.string().max(240).default(''),
-  win: z.string().max(240).default(''),
+  focus: z.string().max(TEXT_LIMITS.reflection).default(''),
+  win: z.string().max(TEXT_LIMITS.reflection).default(''),
 });
 export type WeeklyReflection = z.infer<typeof WeeklyReflectionSchema>;
 
@@ -252,14 +270,14 @@ export const ActivityEventSchema = z.object({
   id: z.string().min(1),
   timestamp: z.string(),
   area: ActivityAreaSchema,
-  summary: z.string().min(1).max(300),
+  summary: z.string().min(1).max(TEXT_LIMITS.activitySummary),
   dedupeKey: z.string().optional(),
 });
 export type ActivityEvent = z.infer<typeof ActivityEventSchema>;
 
 export const TimeCapsuleSchema = z.object({
-  body: z.string().max(4000),
-  signedAs: z.string().max(80),
+  body: z.string().max(TEXT_LIMITS.capsuleBody),
+  signedAs: z.string().max(TEXT_LIMITS.capsuleSignature),
   sealed: z.boolean(),
   sealedAt: z.string().nullable(),
   unlockDate: z.string(), // ISO date string '2027-12-31'
@@ -310,7 +328,7 @@ export type BoardState = z.infer<typeof BoardStateSchema>;
 
 export const SnapshotSchema = z.object({
   id: z.string().min(1),
-  label: z.string().min(1).max(60),
+  label: z.string().min(1).max(TEXT_LIMITS.snapshotLabel),
   season: z.enum(['Winter', 'Spring', 'Summer', 'Autumn', 'Milestone']),
   createdAt: z.string(),
   itemCount: z.number().int().nonnegative(),
@@ -395,7 +413,7 @@ export function createStarterBingo(size: 3 | 4 | 5 = 3): BingoCard {
     stampStyle: i % 3 === 0 ? 'wax' : 'ink',
     isFree: false,
   }));
-  return { size, title: '2027 Vision Board', tiles };
+  return { size, title: '2027 Vision Board', tiles, parkedTiles: [] };
 }
 
 export function createStarterHabits(): WeeklyHabit[] {
@@ -469,7 +487,11 @@ export function shiftWeekKey(weekKey: string, deltaWeeks: number): string {
   const dayNum = jan4.getUTCDay() || 7;
   const monday = new Date(jan4.getTime() + (week - 1) * 7 * 86400000 - (dayNum - 1) * 86400000);
   monday.setUTCDate(monday.getUTCDate() + deltaWeeks * 7);
-  return getIsoWeekKey(monday);
+  // getIsoWeekKey reads the local calendar day, so hand it that day in local time.
+  // Passing the UTC instant lands on Sunday anywhere west of Greenwich.
+  return getIsoWeekKey(
+    new Date(monday.getUTCFullYear(), monday.getUTCMonth(), monday.getUTCDate()),
+  );
 }
 
 export function createStarterBoard(): BoardState {

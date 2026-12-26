@@ -9,6 +9,7 @@ import {
   updateAudioSettings,
 } from '../audio/audioEngine';
 import { syncAmbience } from '../audio/ambience';
+import { useDialog } from './useDialog';
 import { playSoftTap, playStampThump, playPinPopIn } from '../audio/foley';
 
 const TRACKS: Array<{ id: AmbienceTrack; label: string; icon: typeof Flame }> = [
@@ -23,6 +24,11 @@ export function SoundPopover() {
   const [audio, setAudio] = useState<AudioSettings>(() => getAudioSettings());
 
   useEffect(() => subscribeAudioSettings(setAudio), []);
+  const popoverRef = useDialog<HTMLDivElement>({
+    open,
+    onClose: () => setOpen(false),
+    trapFocus: false,
+  });
 
   const toggleMute = () => {
     const next = updateAudioSettings({ muted: !audio.muted });
@@ -46,14 +52,14 @@ export function SoundPopover() {
         }}
         aria-expanded={open}
         aria-label="Foley and ambience sound controls"
-        className="min-h-[44px] min-w-[44px] px-2.5 inline-flex items-center gap-1.5 rounded-lg text-sm font-medium transition-colors"
+        className="tool-btn min-h-[40px] min-w-[40px] px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold"
         style={{
           background: open ? 'var(--surface-pill-active)' : 'var(--surface-pill-bg)',
           color: open ? 'var(--surface-pill-active-text)' : 'var(--surface-chrome-text)',
         }}
       >
         {audio.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-        <span className="hidden sm:inline">Sound</span>
+        <span className="hidden xl:inline">Sound</span>
       </button>
 
       <AnimatePresence>
@@ -61,25 +67,28 @@ export function SoundPopover() {
           <>
             <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden="true" />
             <motion.div
+              ref={popoverRef}
               role="dialog"
               aria-label="Sound Studio"
               initial={{ opacity: 0, y: 8, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 6, scale: 0.97 }}
               transition={{ duration: 0.16 }}
-              className="absolute right-0 mt-2 z-50 w-72 rounded-2xl bg-white text-[#231942] border-2 border-[#231942] shadow-[5px_5px_0_#231942] p-4"
+              className="absolute right-0 mt-2 z-50 w-[min(18rem,calc(100vw-1.5rem))] rounded-2xl bg-paper text-fg border-2 border-line shadow-hard-5 p-4"
             >
-              <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-[#231942]/15">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-line-soft">
                 <div>
                   <h3 className="font-editorial text-base font-bold">Foley &amp; Atmosphere</h3>
-                  <p className="text-xs text-[#5a5075]">Procedural Web Audio · Offline</p>
+                  <p className="text-xs text-fg-muted">Procedural Web Audio · Offline</p>
                 </div>
                 <button
                   type="button"
                   onClick={toggleMute}
-                  className={`min-h-[36px] px-3 rounded-full text-xs font-bold border-2 border-[#231942] transition-colors ${
+                  aria-pressed={!audio.muted}
+                  aria-label="Sound on"
+                  className={`min-h-[36px] px-3 rounded-full text-xs font-bold border-2 border-line transition-colors ${
                     audio.muted
-                      ? 'bg-[#f4f1ea] text-[#5a5075]'
+                      ? 'bg-well text-fg-muted'
                       : 'bg-[#46a87e] text-[#14201b]'
                   }`}
                 >
@@ -89,7 +98,7 @@ export function SoundPopover() {
 
               <div className="mt-3 space-y-3">
                 <label className="block">
-                  <div className="flex justify-between text-xs font-bold text-[#231942] mb-1">
+                  <div className="flex justify-between text-xs font-bold text-fg mb-1">
                     <span>Foley Tactile Sounds</span>
                     <span className="font-stamp">{Math.round(audio.foleyVolume * 100)}%</span>
                   </div>
@@ -108,7 +117,7 @@ export function SoundPopover() {
                 </label>
 
                 <label className="block">
-                  <div className="flex justify-between text-xs font-bold text-[#231942] mb-1">
+                  <div className="flex justify-between text-xs font-bold text-fg mb-1">
                     <span>Ambient Loop</span>
                     <span className="font-stamp">{Math.round(audio.ambienceVolume * 100)}%</span>
                   </div>
@@ -137,10 +146,11 @@ export function SoundPopover() {
                         key={t.id}
                         type="button"
                         onClick={() => selectTrack(t.id)}
-                        className={`min-h-[40px] px-2.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border-2 border-[#231942] transition-colors ${
+                        aria-pressed={active}
+                        className={`min-h-[40px] px-2.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border-2 border-line transition-colors ${
                           active
-                            ? 'bg-[#231942] text-[#ffd166]'
-                            : 'bg-[#f8f6f0] text-[#231942] hover:bg-[#ffd166]'
+                            ? 'bg-solid text-solid-fg'
+                            : 'bg-well text-fg hover:bg-wash'
                         }`}
                       >
                         <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -150,15 +160,15 @@ export function SoundPopover() {
                   })}
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-[#231942]/15">
+                <div className="flex items-center justify-between pt-2 border-t border-line-soft">
                   <button
                     type="button"
                     onClick={() => playStampThump()}
-                    className="text-xs font-bold text-[#f05a3e] hover:underline min-h-[32px]"
+                    className="text-xs font-bold text-fg underline decoration-[#f05a3e] decoration-2 underline-offset-4 min-h-[32px]"
                   >
                     Test stamp pop
                   </button>
-                  <span className="text-[11px] text-[#5a5075]">iOS: check silent switch</span>
+                  <span className="text-[11px] text-fg-muted">iOS: check silent switch</span>
                 </div>
               </div>
             </motion.div>

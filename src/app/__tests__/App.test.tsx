@@ -1,7 +1,21 @@
-import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import 'fake-indexeddb/auto';
+import { clear } from 'idb-keyval';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { loadBoardState } from '../../services/boardStore';
 import { App } from '../App';
+
+beforeEach(() => clear());
+
+async function openApp() {
+  const user = userEvent.setup();
+  render(<App />);
+  // Let the saved board load first
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  await user.click(screen.getByRole('button', { name: /turn lights on/i }));
+  return user;
+}
 
 describe('Make it POSSIBLE! Vision Board v2', () => {
   it('opens dimmed, shows collapsed 3×3 size picker, journals a completed goal, and updates YEAR_LOG_2027.md', async () => {
@@ -70,4 +84,69 @@ describe('Make it POSSIBLE! Vision Board v2', () => {
     await user.click(screen.getByRole('button', { name: /^archive$/i }));
     expect(screen.getAllByText(/Health/i).length).toBeGreaterThan(0);
   }, 15000);
+});
+
+describe('saving', () => {
+  it('saves at once when the page closes, and keeps the board after a habit title is cleared', async () => {
+    const user = await openApp();
+    fireEvent.change(screen.getByLabelText('Vision Board title'), { target: { value: 'My board' } });
+    await user.click(screen.getByRole('button', { name: /^weekly$/i }));
+    fireEvent.change(screen.getByLabelText(/habit title slow/i), { target: { value: '' } });
+    fireEvent(window, new Event('pagehide'));
+    await waitFor(async () => expect((await loadBoardState()).board.bingo.title).toBe('My board'));
+
+    cleanup();
+    await openApp();
+    expect(screen.getByLabelText('Vision Board title')).toHaveValue('My board');
+  });
+});
+
+describe('undo', () => {
+  it('undoes a typed title in one step and leaves the letter alone', async () => {
+    const user = await openApp();
+    const title = screen.getByLabelText('Vision Board title');
+    await user.clear(title);
+    await user.type(title, 'Brave year');
+
+    await user.click(screen.getByRole('button', { name: /open time capsule/i }));
+    await user.type(screen.getByLabelText('Your letter'), 'Dear me');
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByLabelText('Vision Board title')).toHaveValue('2027 Vision Board');
+    await user.click(screen.getByRole('button', { name: /open time capsule/i }));
+    expect(screen.getByLabelText('Your letter')).toHaveValue('Dear me');
+  });
+});
+
+describe('dialogs', () => {
+  it('returns focus to the opener after Escape', async () => {
+    const user = await openApp();
+    const guide = screen.getByRole('button', { name: /page guide and tips/i });
+    await user.click(guide);
+    expect(screen.getByRole('button', { name: /close page guide/i })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(guide).toHaveFocus());
+  });
+
+  it('keeps a reflection when the journal is closed without choosing Skip', async () => {
+    const user = await openApp();
+    await user.click(screen.getByRole('button', { name: /stamp read 12 books/i }));
+    const field = screen.getByLabelText(/completion journal reflection/i);
+    expect(field).toHaveFocus();
+    await user.type(field, 'Twelve and a half.');
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: /^archive$/i }));
+    expect(screen.getAllByText(/Twelve and a half\./).length).toBeGreaterThan(0);
+  });
+
+  it('asks before clearing the history', async () => {
+    const user = await openApp();
+    await user.click(screen.getByRole('button', { name: /switch to dark mode/i }));
+    await user.click(screen.getByRole('button', { name: /^archive$/i }));
+    await user.click(screen.getByRole('button', { name: /clear history/i }));
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /keep it/i }));
+    expect(screen.getByText(/^1 logged changes$/)).toBeInTheDocument();
+  });
 });

@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from 'motion/react';
 import { HelpCircle, X } from 'lucide-react';
+import { useDialog } from './useDialog';
 import { playSoftTap } from '../audio/foley';
 
 export type GuidePage = 'bingo' | 'wall' | 'archive';
@@ -56,6 +57,7 @@ interface PageGuideModalProps {
 
 export function PageGuideModal({ open, page, onClose }: PageGuideModalProps) {
   const guide = GUIDES[page];
+  const dialogRef = useDialog<HTMLDivElement>({ open, onClose });
 
   return (
     <AnimatePresence>
@@ -71,6 +73,7 @@ export function PageGuideModal({ open, page, onClose }: PageGuideModalProps) {
           }}
         >
           <motion.div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-label={guide.heading}
@@ -79,9 +82,9 @@ export function PageGuideModal({ open, page, onClose }: PageGuideModalProps) {
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ type: 'spring', stiffness: 360, damping: 26 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-2xl bg-white text-[#231942] border-[2.5px] border-[#231942] shadow-[7px_7px_0_#231942] overflow-hidden max-h-[85dvh] flex flex-col"
+            className="w-full max-w-lg rounded-2xl bg-paper text-fg border-[2.5px] border-line shadow-hard-7 overflow-hidden max-h-[85dvh] flex flex-col"
           >
-            <div className="flex items-center justify-between gap-2 px-5 py-4 bg-[#ffd166] border-b-2 border-[#231942]">
+            <div className="flex items-center justify-between gap-2 px-5 py-4 bg-[#ffd166] text-[#231942] shrink-0 border-b-2 border-[#231942]">
               <div className="flex items-center gap-2">
                 <HelpCircle className="w-5 h-5" />
                 <h2 className="font-editorial text-xl font-bold">{guide.heading}</h2>
@@ -100,21 +103,21 @@ export function PageGuideModal({ open, page, onClose }: PageGuideModalProps) {
             </div>
 
             <div className="p-5 overflow-y-auto space-y-3">
-              <p className="text-sm text-[#5a5075] leading-relaxed">{guide.intro}</p>
+              <p className="text-sm text-fg-muted leading-relaxed">{guide.intro}</p>
               <div className="space-y-2.5">
                 {guide.tips.map((tip) => (
                   <div
                     key={tip.title}
-                    className="rounded-xl bg-[#f8f6f0] border-2 border-[#231942] p-3 flex items-start gap-3"
+                    className="rounded-xl bg-well border-2 border-line p-3 flex items-start gap-3"
                   >
                     {tip.badge && (
-                      <span className="font-stamp text-[10px] font-bold uppercase px-2 py-0.5 rounded-sm bg-[#231942] text-[#ffd166] shrink-0 mt-0.5">
+                      <span className="font-stamp text-[10px] font-bold uppercase px-2 py-0.5 rounded-sm bg-solid text-solid-fg shrink-0 mt-0.5">
                         {tip.badge}
                       </span>
                     )}
                     <div className="min-w-0">
                       <div className="text-sm font-bold">{tip.title}</div>
-                      <p className="text-xs text-[#5a5075] leading-relaxed mt-0.5">{tip.detail}</p>
+                      <p className="text-xs text-fg-muted leading-relaxed mt-0.5">{tip.detail}</p>
                     </div>
                   </div>
                 ))}

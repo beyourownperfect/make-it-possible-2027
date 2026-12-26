@@ -12,49 +12,19 @@ export function getTileStatus(tile: BingoTile): BingoStatus {
 
 export function getBingoWinningLines(card: BingoCard): BingoLine[] {
   const n = card.size;
-  const lines: BingoLine[] = [];
-
-  // Rows
-  for (let r = 0; r < n; r++) {
-    const idxs = Array.from({ length: n }, (_, c) => r * n + c);
-    if (idxs.every((i) => {
-      const t = card.tiles[i];
-      return t ? getTileStatus(t) === 'done' : false;
-    })) {
-      lines.push({ indices: idxs, kind: 'row' });
-    }
-  }
-
-  // Columns
-  for (let c = 0; c < n; c++) {
-    const idxs = Array.from({ length: n }, (_, r) => r * n + c);
-    if (idxs.every((i) => {
-      const t = card.tiles[i];
-      return t ? getTileStatus(t) === 'done' : false;
-    })) {
-      lines.push({ indices: idxs, kind: 'col' });
-    }
-  }
-
-  // Main diagonal
-  const d1 = Array.from({ length: n }, (_, i) => i * n + i);
-  if (d1.every((i) => {
-    const t = card.tiles[i];
-    return t ? getTileStatus(t) === 'done' : false;
-  })) {
-    lines.push({ indices: d1, kind: 'diag' });
-  }
-
-  // Anti-diagonal
-  const d2 = Array.from({ length: n }, (_, i) => i * n + (n - 1 - i));
-  if (d2.every((i) => {
-    const t = card.tiles[i];
-    return t ? getTileStatus(t) === 'done' : false;
-  })) {
-    lines.push({ indices: d2, kind: 'diag' });
-  }
-
-  return lines;
+  const range = Array.from({ length: n }, (_, i) => i);
+  const candidates: BingoLine[] = [
+    ...range.map((r): BingoLine => ({ kind: 'row', indices: range.map((c) => r * n + c) })),
+    ...range.map((c): BingoLine => ({ kind: 'col', indices: range.map((r) => r * n + c) })),
+    { kind: 'diag', indices: range.map((i) => i * n + i) },
+    { kind: 'diag', indices: range.map((i) => i * n + (n - 1 - i)) },
+  ];
+  return candidates.filter((line) =>
+    line.indices.every((i) => {
+      const tile = card.tiles[i];
+      return tile !== undefined && getTileStatus(tile) === 'done';
+    }),
+  );
 }
 
 export function countStampedTiles(tiles: BingoTile[]): number {
@@ -65,19 +35,17 @@ export function countMissedTiles(tiles: BingoTile[]): number {
   return tiles.reduce((acc, t) => acc + (getTileStatus(t) === 'missed' ? 1 : 0), 0);
 }
 
+/**
+ * Changes the grid size without losing goals: the ones that no longer fit are parked
+ * on the card and take their places again when the grid grows.
+ */
 export function resizeBingoCard(card: BingoCard, nextSize: 3 | 4 | 5): BingoCard {
   const total = nextSize * nextSize;
   const centerIdx = nextSize % 2 === 1 ? Math.floor(total / 2) : -1;
+  const available = [...card.tiles, ...card.parkedTiles];
   const tiles: BingoTile[] = Array.from({ length: total }, (_, i) => {
-    const existing = card.tiles[i];
-    if (existing) {
-      return {
-        ...existing,
-        id: `bingo_${nextSize}_${i}`,
-        wordIds: existing.wordIds ?? [],
-        completionJournal: existing.completionJournal ?? null,
-      };
-    }
+    const existing = available[i];
+    if (existing) return { ...existing, id: `bingo_${nextSize}_${i}` };
     return {
       id: `bingo_${nextSize}_${i}`,
       label: i === centerIdx ? '2027 Anchor Goal' : 'Add a 2027 goal',
@@ -95,5 +63,13 @@ export function resizeBingoCard(card: BingoCard, nextSize: 3 | 4 | 5): BingoCard
       isFree: false,
     };
   });
-  return { ...card, size: nextSize, tiles };
+  const parkedTiles = available
+    .slice(total)
+    .map((tile, i) => ({ ...tile, id: `parked_${total + i}` }));
+  return { ...card, size: nextSize, tiles, parkedTiles };
+}
+
+/** Returns the same card when the number of goals already matches the grid size. */
+export function fitTilesToSize(card: BingoCard): BingoCard {
+  return card.tiles.length === card.size * card.size ? card : resizeBingoCard(card, card.size);
 }

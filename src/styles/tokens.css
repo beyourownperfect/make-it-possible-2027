@@ -8,6 +8,7 @@
   --ink: #231942;          /* Deep plum-ink (warmer than pure black) */
   --ink-muted: #5a5075;
   --coral: #f05a3e;        /* Vermilion / coral accent */
+  --coral-deep: #cf4128;   /* Coral that carries white text (4.7:1) */
   --cobalt: #2d63e2;       /* Electric editorial blue */
   --butter: #ffd166;       /* Sunny marigold highlight */
   --mint: #46a87e;         /* Print-shop sage/mint */
@@ -53,6 +54,26 @@
   --gallery-rule: #2d63e2;
   --weekly-paper: #faf7f0;
   --weekly-spine: #f05a3e;
+
+  /* Sheet tokens: cards, dialogs and menus (Tailwind: paper, well, fg, line, solid, wash) */
+  --paper: #ffffff;
+  --well: #f8f6f0;
+  --well-tint: #fff6d9;
+  --fg: #231942;
+  --fg-muted: #5a5075;
+  --line: #231942;
+  --line-soft: rgba(35, 25, 66, 0.16);
+  --drop: #231942;
+  --solid: #231942;
+  --solid-hover: #382964;
+  --solid-fg: #ffd166;
+  --wash: rgba(255, 209, 102, 0.45);
+  --danger-text: #b32f18;
+  --focus: #2d63e2;
+  --cobalt-ink: #2d63e2;
+  --hub-line: #231942;
+  --scrollbar: rgba(35, 25, 66, 0.28);
+  --scrollbar-hover: rgba(35, 25, 66, 0.5);
 }
 
 [data-surface='riso-mint'] {
@@ -72,7 +93,7 @@
   --surface-cta-hover: #d9482d;
   --surface-cta-text: #ffffff;
   --surface-pill-bg: #ffffff;
-  --surface-pill-hover: #ffd166;
+  --surface-pill-hover: #cfe9da;
   --surface-pill-active: #1d322b;
   --surface-pill-active-text: #ffffff;
   --doodle-default: #1d322b;
@@ -95,7 +116,7 @@
   --surface-cta-hover: #214ec0;
   --surface-cta-text: #ffffff;
   --surface-pill-bg: #ffffff;
-  --surface-pill-hover: #f5b8d0;
+  --surface-pill-hover: #ffe08f;
   --surface-pill-active: #231942;
   --surface-pill-active-text: #ffd166;
   --doodle-default: #231942;
@@ -132,4 +153,25 @@
   --gallery-rule: #ffd166;
   --weekly-paper: #211c39;
   --weekly-spine: #f05a3e;
+
+  /* Sheet tokens (Night) */
+  --paper: #211c39;
+  --well: #19152c;
+  --well-tint: #2f2850;
+  --fg: #faf6ed;
+  --fg-muted: #c8c0dc;
+  --line: rgba(255, 209, 102, 0.5);
+  --line-soft: rgba(255, 209, 102, 0.2);
+  --drop: #0b0814;
+  --solid: #ffd166;
+  --solid-hover: #ffdc85;
+  --solid-fg: #1b1730;
+  --wash: rgba(255, 209, 102, 0.2);
+  --danger-text: #ff9d8a;
+  --focus: #ffd166;
+  --cobalt-ink: #86b1ff;
+  --hub-line: rgba(255, 209, 102, 0.6);
+  --scrollbar: rgba(255, 209, 102, 0.28);
+  --scrollbar-hover: rgba(255, 209, 102, 0.5);
+  color-scheme: dark;
 }

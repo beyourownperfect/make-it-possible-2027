@@ -1,75 +1,116 @@
 // IndexedDB persistence keeping JSON board metadata & binary image Blobs cleanly separated.
 
-import { del, get, keys, set } from 'idb-keyval';
+import { get, set } from 'idb-keyval';
 import {
   type ActivityEvent,
   ActivityEventSchema,
   type BoardSnapshot,
   type BoardState,
-  BoardStateSchema,
-  SnapshotSchema,
   createStarterBoard,
 } from '../domain/board';
+import { repairBoard, repairSnapshot } from '../domain/repair';
+import type { LocalMarkdownHandle } from './localMarkdownSync';
 
 const BOARD_KEY = 'mip2027:board:v1';
 const SNAPSHOTS_KEY = 'mip2027:snapshots:v1';
 const ACTIVITY_KEY = 'mip2027:activity:v1';
 const MEDIA_PREFIX = 'mip2027:media:';
 
-const LEGACY_SURFACE_MAP: Record<string, string> = {
-  emerald: 'newsprint',
-  cork: 'butter',
-  linen: 'riso-mint',
-  midnight: 'night',
-};
+/** An untouched copy of saved data that had to be repaired, kept so nothing is ever lost for good. */
+const RESCUE_KEY = 'mip2027:board:rescue';
+/** The last edits of a closing page. IndexedDB may drop a write at that moment; localStorage does not. */
+const CLOSING_KEY = 'mip2027:board:closing';
+const MD_HANDLE_KEY = 'mip2027:markdown-handle';
 
-export async function loadBoardState(): Promise<BoardState> {
+export type BoardLoadStatus =
+  /** Loaded as saved, or a first visit. */
+  | 'ok'
+  /** Some fields had to be fixed. The original is kept under the rescue key. */
+  | 'repaired'
+  /** Storage could not be read, so nothing may be written over it. */
+  | 'unavailable';
+
+export interface BoardLoadResult {
+  board: BoardState;
+  status: BoardLoadStatus;
+}
+
+export async function loadBoardState(): Promise<BoardLoadResult> {
+  let raw: unknown;
   try {
-    const raw = await get(BOARD_KEY);
-    if (!raw) return createStarterBoard();
-    if (typeof raw === 'object' && raw !== null && 'surface' in raw) {
-      const s = (raw as { surface?: unknown }).surface;
-      if (typeof s === 'string' && LEGACY_SURFACE_MAP[s]) {
-        (raw as { surface: string }).surface = LEGACY_SURFACE_MAP[s];
-      }
+    raw = await get(BOARD_KEY);
+    const closing = readClosingBoard();
+    if (closing && closing.updatedAt > savedAt(raw)) {
+      await set(BOARD_KEY, closing);
+      raw = closing;
     }
-    const parsed = BoardStateSchema.safeParse(raw);
-    return parsed.success ? parsed.data : createStarterBoard();
+    clearClosingBoard();
   } catch {
-    return createStarterBoard();
+    return { board: createStarterBoard(), status: 'unavailable' };
+  }
+  if (raw === undefined || raw === null) return { board: createStarterBoard(), status: 'ok' };
+
+  const result = repairBoard(raw);
+  if (result && !result.repaired) return { board: result.board, status: 'ok' };
+  try {
+    await set(RESCUE_KEY, { savedAt: new Date().toISOString(), board: raw });
+  } catch {
+    // Without a rescue copy, do not let autosave replace the only original.
+    return { board: result?.board ?? createStarterBoard(), status: 'unavailable' };
+  }
+  return { board: result?.board ?? createStarterBoard(), status: 'repaired' };
+}
+
+/** Rejects when the browser refuses the write, for example because storage is full. */
+export async function saveBoardState(board: BoardState): Promise<void> {
+  await set(BOARD_KEY, board);
+  clearClosingBoard();
+}
+
+/** Synchronous, for the moment the page closes. The next load picks it up. */
+export function stashClosingBoard(board: BoardState): void {
+  try {
+    localStorage.setItem(CLOSING_KEY, JSON.stringify(board));
+  } catch {
+    // The regular save is still on its way
   }
 }
 
-export async function saveBoardState(board: BoardState): Promise<void> {
+function readClosingBoard(): { updatedAt: string } | null {
   try {
-    const next: BoardState = { ...board, updatedAt: new Date().toISOString() };
-    await set(BOARD_KEY, next);
+    const parsed: unknown = JSON.parse(localStorage.getItem(CLOSING_KEY) ?? 'null');
+    return savedAt(parsed) ? (parsed as { updatedAt: string }) : null;
   } catch {
-    // Gracefully skip persistence when IndexedDB is unavailable (e.g. strict private mode / jsdom)
+    return null;
   }
+}
+
+function clearClosingBoard(): void {
+  try {
+    localStorage.removeItem(CLOSING_KEY);
+  } catch {
+    // Nothing to clear
+  }
+}
+
+function savedAt(raw: unknown): string {
+  const value = (raw as { updatedAt?: unknown } | null | undefined)?.updatedAt;
+  return typeof value === 'string' ? value : '';
 }
 
 export async function loadSnapshots(): Promise<BoardSnapshot[]> {
   try {
     const raw = await get(SNAPSHOTS_KEY);
     if (!Array.isArray(raw)) return [];
-    const valid: BoardSnapshot[] = [];
-    for (const item of raw) {
-      const parsed = SnapshotSchema.safeParse(item);
-      if (parsed.success) valid.push(parsed.data);
-    }
-    return valid;
+    return raw.map(repairSnapshot).filter((snap): snap is BoardSnapshot => snap !== null);
   } catch {
     return [];
   }
 }
 
+/** Rejects when the browser refuses the write. */
 export async function saveSnapshots(snapshots: BoardSnapshot[]): Promise<void> {
-  try {
-    await set(SNAPSHOTS_KEY, snapshots);
-  } catch {
-    // Skip safely if IndexedDB is unavailable
-  }
+  await set(SNAPSHOTS_KEY, snapshots);
 }
 
 export async function loadActivityLog(): Promise<ActivityEvent[]> {
@@ -87,20 +128,48 @@ export async function loadActivityLog(): Promise<ActivityEvent[]> {
   }
 }
 
+/** Rejects when the browser refuses the write. */
 export async function saveActivityLog(events: ActivityEvent[]): Promise<void> {
+  await set(ACTIVITY_KEY, events);
+}
+
+export async function loadMarkdownHandle(): Promise<LocalMarkdownHandle | null> {
   try {
-    await set(ACTIVITY_KEY, events);
+    return (await get<LocalMarkdownHandle>(MD_HANDLE_KEY)) ?? null;
   } catch {
-    // Skip safely if IndexedDB is unavailable
+    return null;
   }
 }
 
-export async function clearActivityLog(): Promise<void> {
+export async function saveMarkdownHandle(handle: LocalMarkdownHandle): Promise<void> {
   try {
-    await del(ACTIVITY_KEY);
+    await set(MD_HANDLE_KEY, handle);
   } catch {
-    // Skip safely
+    // The link still works for this visit.
   }
+}
+
+/** Asks the browser not to clear this site's data when disk space runs low. */
+export async function requestPersistentStorage(): Promise<void> {
+  try {
+    if (!(await navigator.storage?.persisted?.())) await navigator.storage?.persist?.();
+  } catch {
+    // Not supported here
+  }
+}
+
+/** Every photo the board and its snapshots still use. */
+export function collectMediaIds(board: BoardState, snapshots: BoardSnapshot[] = []): Set<string> {
+  const ids = new Set<string>();
+  for (const b of [board, ...snapshots.map((s) => s.board)]) {
+    for (const tile of [...b.bingo.tiles, ...b.bingo.parkedTiles]) {
+      if (tile.mediaId) ids.add(tile.mediaId);
+    }
+    for (const item of b.items) {
+      if (item.kind === 'polaroid' && item.mediaId) ids.add(item.mediaId);
+    }
+  }
+  return ids;
 }
 
 export async function putMediaBlob(mediaId: string, blob: Blob): Promise<void> {
@@ -116,22 +185,13 @@ export async function getMediaBlob(mediaId: string): Promise<Blob | null> {
   }
 }
 
-export async function deleteMediaBlob(mediaId: string): Promise<void> {
-  await del(`${MEDIA_PREFIX}${mediaId}`);
-}
-
-export async function listMediaEntries(): Promise<Array<{ id: string; blob: Blob }>> {
-  const allKeys = await keys();
-  const out: Array<{ id: string; blob: Blob }> = [];
-  for (const k of allKeys) {
-    if (typeof k === 'string' && k.startsWith(MEDIA_PREFIX)) {
-      const blob = await get(k);
-      if (blob instanceof Blob) {
-        out.push({ id: k.slice(MEDIA_PREFIX.length), blob });
-      }
-    }
-  }
-  return out;
+export async function loadMediaEntries(
+  mediaIds: Iterable<string>,
+): Promise<Array<{ id: string; blob: Blob }>> {
+  const entries = await Promise.all(
+    [...mediaIds].map(async (id) => ({ id, blob: await getMediaBlob(id) })),
+  );
+  return entries.filter((e): e is { id: string; blob: Blob } => e.blob !== null);
 }
 
 export async function getStorageEstimate(): Promise<{ usedMB: number; quotaMB: number } | null> {

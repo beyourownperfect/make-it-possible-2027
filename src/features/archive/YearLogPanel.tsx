@@ -7,6 +7,7 @@ import { Copy, Download, FileText, FolderSync, Sparkles, Trash2 } from 'lucide-r
 import type { ActivityEvent, BoardState } from '../../domain/board';
 import { buildAiSummaryPrompt, generateYearLogMarkdown } from '../../domain/yearLog';
 import { isFileSyncSupported } from '../../services/localMarkdownSync';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { playSaveChime, playSoftTap } from '../../audio/foley';
 
 interface YearLogPanelProps {
@@ -29,6 +30,7 @@ export function YearLogPanel({
   onNotify,
 }: YearLogPanelProps) {
   const [expanded, setExpanded] = useState(true);
+  const [confirmClear, setConfirmClear] = useState(false);
   const fileSyncAvailable = isFileSyncSupported();
 
   const markdown = useMemo(
@@ -65,19 +67,19 @@ export function YearLogPanel({
   };
 
   return (
-    <section className="rounded-2xl bg-white text-[#231942] border-[2.5px] border-[#231942] shadow-[6px_6px_0_#231942] p-5 sm:p-6">
+    <section className="rounded-2xl bg-paper text-fg border-[2.5px] border-line shadow-hard-6 p-5 sm:p-6">
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <FileText className="w-5 h-5 text-[#2d63e2]" />
+            <FileText className="w-5 h-5 text-cobalt shrink-0" />
             <h2 className="font-editorial text-xl sm:text-2xl font-bold">
               YEAR_LOG_{board.year}.md
             </h2>
-            <span className="font-stamp text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#ffd166] border border-[#231942]">
+            <span className="font-stamp text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#ffd166] text-[#231942] border border-[#231942]">
               Live · Auto-Updated
             </span>
           </div>
-          <p className="text-sm text-[#5a5075] mt-1 leading-relaxed">
+          <p className="text-sm text-fg-muted mt-1.5 leading-relaxed max-w-[68ch]">
             Records every goal, mind-map Word, string connection, photo event, journal reflection, and weekly habit check-in so you can paste the whole year into any AI at the end of 2027.
             <span className="block text-xs mt-0.5">
               Privacy note: your sealed Time Capsule letter body is <strong>never</strong> included here.
@@ -91,7 +93,8 @@ export function YearLogPanel({
             playSoftTap();
             setExpanded((v) => !v);
           }}
-          className="min-h-[36px] px-3 rounded-lg bg-[#f8f6f0] border-2 border-[#231942] text-xs font-bold shrink-0 self-start"
+          aria-expanded={expanded}
+          className="min-h-[36px] px-3 rounded-lg bg-well border-2 border-line text-xs font-bold shrink-0 self-start hover:bg-wash transition-colors"
         >
           {expanded ? 'Hide preview' : 'Show preview'}
         </button>
@@ -99,29 +102,29 @@ export function YearLogPanel({
 
       {/* Stat Chips */}
       <div className="mt-4 flex flex-wrap gap-2 text-xs font-stamp font-bold">
-        <span className="px-2.5 py-1 rounded-full bg-[#f8f6f0] border border-[#231942]">
+        <span className="px-2.5 py-1 rounded-full bg-well border border-line">
           {board.bingo.tiles.length} goals
         </span>
-        <span className="px-2.5 py-1 rounded-full bg-[#ebf6ef] border border-[#231942]">
+        <span className="px-2.5 py-1 rounded-full bg-[#ebf6ef] text-[#231942] border border-[#231942]">
           {wordCount} words
         </span>
-        <span className="px-2.5 py-1 rounded-full bg-[#fff6d9] border border-[#231942]">
+        <span className="px-2.5 py-1 rounded-full bg-[#fff6d9] text-[#231942] border border-[#231942]">
           {noteCount} notes
         </span>
-        <span className="px-2.5 py-1 rounded-full bg-[#d7ecfa] border border-[#231942]">
+        <span className="px-2.5 py-1 rounded-full bg-[#d7ecfa] text-[#231942] border border-[#231942]">
           {journalCount} reflections
         </span>
-        <span className="px-2.5 py-1 rounded-full bg-[#fce0eb] border border-[#231942]">
+        <span className="px-2.5 py-1 rounded-full bg-[#fce0eb] text-[#231942] border border-[#231942]">
           {events.length} logged changes
         </span>
       </div>
 
       {/* Action Buttons */}
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-col sm:flex-row sm:flex-wrap gap-2.5 sm:gap-2 [&>button]:justify-center">
         <button
           type="button"
           onClick={() => void copyText(markdown, 'Copied YEAR_LOG_2027.md to clipboard!')}
-          className="min-h-[42px] px-4 rounded-lg bg-[#231942] text-[#ffd166] border-2 border-[#231942] shadow-[2px_2px_0_#f05a3e] text-xs font-bold inline-flex items-center gap-1.5 hover:bg-[#352761]"
+          className="min-h-[42px] px-4 rounded-lg bg-solid text-solid-fg border-2 border-line shadow-[2px_2px_0_#f05a3e] text-xs font-bold inline-flex items-center gap-1.5 hover:bg-solid-hover"
         >
           <Copy className="w-3.5 h-3.5" />
           <span>Copy .md</span>
@@ -135,7 +138,7 @@ export function YearLogPanel({
               'Copied .md + Year-End AI Summary Prompt!',
             )
           }
-          className="min-h-[42px] px-4 rounded-lg bg-[#f05a3e] hover:bg-[#d9482d] text-white border-2 border-[#231942] shadow-[2px_2px_0_#231942] text-xs font-bold inline-flex items-center gap-1.5"
+          className="min-h-[42px] px-4 rounded-lg bg-coral-deep hover:bg-coral-deeper text-white border-2 border-[#231942] shadow-hard-2 text-xs font-bold inline-flex items-center gap-1.5"
         >
           <Sparkles className="w-3.5 h-3.5" />
           <span>Copy + AI Summary Prompt</span>
@@ -144,7 +147,7 @@ export function YearLogPanel({
         <button
           type="button"
           onClick={downloadMarkdown}
-          className="min-h-[42px] px-4 rounded-lg bg-[#46a87e] hover:bg-[#3a926c] text-[#14201b] border-2 border-[#231942] shadow-[2px_2px_0_#231942] text-xs font-bold inline-flex items-center gap-1.5"
+          className="min-h-[42px] px-4 rounded-lg bg-[#46a87e] hover:bg-[#3a926c] text-[#14201b] border-2 border-[#231942] shadow-hard-2 text-xs font-bold inline-flex items-center gap-1.5"
         >
           <Download className="w-3.5 h-3.5" />
           <span>Download .md</span>
@@ -172,9 +175,9 @@ export function YearLogPanel({
             type="button"
             onClick={() => {
               playSoftTap();
-              onClearLog();
+              setConfirmClear(true);
             }}
-            className="min-h-[42px] px-3 rounded-lg bg-[#f8f6f0] hover:bg-[#fde9e5] text-[#b32f18] border-2 border-[#231942] text-xs font-bold inline-flex items-center gap-1 ml-auto"
+            className="min-h-[42px] px-3 rounded-lg bg-well hover:bg-wash text-danger border-2 border-line text-xs font-bold inline-flex items-center gap-1 sm:ml-auto"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Clear history</span>
@@ -183,17 +186,35 @@ export function YearLogPanel({
       </div>
 
       {!fileSyncAvailable && (
-        <p className="mt-2 text-[11px] text-[#5a5075]">
+        <p className="mt-2 text-[11px] text-fg-muted">
           Auto-writing directly to disk is available in Chrome &amp; Edge. On this browser, use Copy or Download anytime.
         </p>
       )}
 
       {/* Raw Markdown Preview */}
       {expanded && (
-        <pre className="mt-4 max-h-96 overflow-auto rounded-xl bg-[#1b1730] text-[#faf6ed] border-2 border-[#231942] p-4 font-stamp text-xs leading-relaxed whitespace-pre-wrap">
+        <pre
+          tabIndex={0}
+          role="region"
+          aria-label="Year log preview"
+          className="mt-4 max-h-96 overflow-auto rounded-xl bg-[#1b1730] text-[#faf6ed] border-2 border-line p-4 font-stamp text-xs leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]"
+        >
           {markdown}
         </pre>
       )}
+
+      <ConfirmDialog
+        open={confirmClear}
+        title="Clear the activity history?"
+        description={`This removes every logged change (${events.length}) for good. Your goals, words, habits, and reflections stay.`}
+        confirmLabel="Clear history"
+        destructive
+        onConfirm={() => {
+          onClearLog();
+          setConfirmClear(false);
+        }}
+        onCancel={() => setConfirmClear(false)}
+      />
     </section>
   );
 }

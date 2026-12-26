@@ -4,7 +4,8 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { CheckCircle2, RefreshCw, X } from 'lucide-react';
-import type { BingoTile, MindMapNode } from '../../domain/board';
+import { type BingoTile, type MindMapNode, TEXT_LIMITS } from '../../domain/board';
+import { useDialog } from '../../components/useDialog';
 import { pickCompletionPrompt } from '../../domain/journalPrompts';
 import { playSaveChime, playSoftTap } from '../../audio/foley';
 
@@ -23,19 +24,38 @@ export function CompletionJournalModal({
   onSave,
   onClose,
 }: CompletionJournalModalProps) {
+  // The question already answered stays on the page until another one is asked for
+  const [savedPrompt, setSavedPrompt] = useState<string | null>(null);
   const [promptIdx, setPromptIdx] = useState(0);
   const [entry, setEntry] = useState('');
 
   useEffect(() => {
     if (!tile) return;
     setEntry(tile.completionJournal?.entry ?? '');
+    setSavedPrompt(tile.completionJournal?.entry ? tile.completionJournal.prompt : null);
     setPromptIdx(Math.floor(Math.random() * 8));
   }, [tile]);
 
-  const activePrompt =
-    tile?.completionJournal?.prompt && entry === tile.completionJournal.entry
-      ? tile.completionJournal.prompt
-      : pickCompletionPrompt(promptIdx);
+  const activePrompt = savedPrompt ?? pickCompletionPrompt(promptIdx);
+
+  const saveEntry = () => {
+    if (!tile) return;
+    playSaveChime();
+    onSave(tile.id, activePrompt, entry.trim());
+    onClose();
+  };
+
+  /** Closing without choosing Skip keeps what was written. */
+  const dismiss = () => {
+    const written = entry.trim();
+    if (written && written !== tile?.completionJournal?.entry) {
+      saveEntry();
+      return;
+    }
+    playSoftTap();
+    onClose();
+  };
+  const dialogRef = useDialog<HTMLDivElement>({ open: tile !== null, onClose: dismiss });
 
   const linkedWords = tile
     ? words.filter((w) => tile.wordIds.includes(w.id))
@@ -49,12 +69,10 @@ export function CompletionJournalModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          onClick={() => {
-            playSoftTap();
-            onClose();
-          }}
+          onClick={dismiss}
         >
           <motion.div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-label="Goal completion journal"
@@ -63,26 +81,23 @@ export function CompletionJournalModal({
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ type: 'spring', stiffness: 360, damping: 26 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-white text-[#231942] border-[2.5px] border-[#231942] shadow-[7px_7px_0_#231942] overflow-hidden"
+            className="w-full max-w-md rounded-2xl bg-paper text-fg border-[2.5px] border-line shadow-hard-7 overflow-hidden max-h-[calc(100dvh-2rem)] flex flex-col"
           >
-            <div className="flex items-center justify-between gap-2 px-5 py-4 bg-[#46a87e] border-b-2 border-[#231942]">
+            <div className="flex items-center justify-between gap-2 px-5 py-4 shrink-0 bg-[#46a87e] border-b-2 border-[#231942]">
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-5 h-5 text-[#14201b]" />
+                <CheckCircle2 className="w-6 h-6 text-[#14201b] shrink-0" />
                 <div>
-                  <div className="font-stamp text-[10px] font-bold uppercase tracking-[0.2em] text-[#14201b]/80">
+                  <div className="font-stamp text-[10px] font-bold uppercase tracking-[0.12em] text-[#14201b]">
                     Goal Completed · Pause &amp; Note It
                   </div>
-                  <h2 className="font-editorial text-lg font-bold text-[#14201b] leading-tight">
+                  <h2 className="font-editorial text-xl font-bold text-[#14201b] leading-tight">
                     {tile.label}
                   </h2>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  playSoftTap();
-                  onClose();
-                }}
+                onClick={dismiss}
                 aria-label="Close journal modal"
                 className="min-w-[38px] min-h-[38px] rounded-full hover:bg-black/10 inline-flex items-center justify-center text-[#14201b]"
               >
@@ -90,21 +105,21 @@ export function CompletionJournalModal({
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="p-5 space-y-4 overflow-y-auto">
               {(imageUrl || linkedWords.length > 0) && (
                 <div className="flex items-center gap-3">
                   {imageUrl && (
                     <img
                       src={imageUrl}
                       alt={tile.label}
-                      className="w-14 h-14 rounded-lg object-cover border-2 border-[#231942] shrink-0"
+                      className="w-14 h-14 rounded-lg object-cover border-2 border-line shrink-0"
                     />
                   )}
                   <div className="flex flex-wrap gap-1.5 min-w-0">
                     {linkedWords.map((w) => (
                       <span
                         key={w.id}
-                        className="font-stamp text-[10px] font-bold px-2 py-0.5 rounded-full border border-[#231942]"
+                        className="font-stamp text-[10px] font-bold px-2 py-0.5 rounded-full border border-line"
                         style={{ backgroundColor: w.color, color: '#231942' }}
                       >
                         #{w.text}
@@ -114,32 +129,34 @@ export function CompletionJournalModal({
                 </div>
               )}
 
-              <div className="rounded-xl bg-[#fff6d9] border-2 border-[#231942] p-3 flex items-start justify-between gap-2">
-                <p className="font-editorial text-sm font-semibold leading-snug text-[#231942]">
+              <div className="rounded-xl bg-well-tint border-2 border-line p-3 flex items-start justify-between gap-2">
+                <p className="font-editorial text-base font-semibold leading-snug text-fg">
                   {activePrompt}
                 </p>
                 <button
                   type="button"
                   onClick={() => {
                     playSoftTap();
+                    setSavedPrompt(null);
                     setPromptIdx((i) => i + 1);
                   }}
                   title="Try another prompt"
                   aria-label="New journaling prompt"
-                  className="shrink-0 min-w-[32px] min-h-[32px] rounded-lg bg-white border border-[#231942] inline-flex items-center justify-center hover:bg-[#ffd166]"
+                  className="shrink-0 min-w-[32px] min-h-[32px] rounded-lg bg-paper border border-line inline-flex items-center justify-center hover:bg-wash"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                 </button>
               </div>
 
               <textarea
-                autoFocus
+                data-autofocus
+                maxLength={TEXT_LIMITS.journalEntry}
                 rows={4}
                 value={entry}
                 onChange={(e) => setEntry(e.target.value)}
                 placeholder="Write a few honest lines for your 2027 Year Log…"
                 aria-label="Completion journal reflection"
-                className="w-full rounded-xl bg-[#f8f6f0] border-2 border-[#231942] p-3 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#2d63e2]"
+                className="w-full rounded-xl bg-well border-2 border-line p-3 text-sm leading-relaxed field"
               />
 
               <div className="flex items-center justify-end gap-2">
@@ -149,18 +166,14 @@ export function CompletionJournalModal({
                     playSoftTap();
                     onClose();
                   }}
-                  className="min-h-[42px] px-4 rounded-lg text-xs font-bold bg-[#f8f6f0] border-2 border-[#231942] hover:bg-[#ffd166]/40"
+                  className="min-h-[42px] px-4 rounded-lg text-xs font-bold bg-well border-2 border-line hover:bg-wash"
                 >
                   Skip for now
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    playSaveChime();
-                    onSave(tile.id, activePrompt, entry.trim());
-                    onClose();
-                  }}
-                  className="min-h-[42px] px-5 rounded-lg text-xs font-bold bg-[#231942] text-[#ffd166] border-2 border-[#231942] shadow-[2px_2px_0_#f05a3e] hover:bg-[#342661]"
+                  onClick={saveEntry}
+                  className="min-h-[42px] px-5 rounded-lg text-xs font-bold bg-solid text-solid-fg border-2 border-line shadow-[2px_2px_0_#f05a3e] hover:bg-solid-hover"
                 >
                   Save Reflection
                 </button>

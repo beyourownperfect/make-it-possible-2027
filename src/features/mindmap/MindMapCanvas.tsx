@@ -11,6 +11,7 @@ import {
   MINDMAP_WIDTH,
   type MindMapNode,
   type MindMapState,
+  TEXT_LIMITS,
 } from '../../domain/board';
 import { StringLights } from '../board/StringLights';
 import {
@@ -29,6 +30,13 @@ const WORD_SUGGESTIONS = [
   { label: 'Creativity', color: '#55a6e0' },
 ];
 
+const ARROW_STEPS: Record<string, [number, number]> = {
+  ArrowLeft: [-20, 0],
+  ArrowRight: [20, 0],
+  ArrowUp: [0, -20],
+  ArrowDown: [0, 20],
+};
+
 const PALETTE = ['#46a87e', '#ffd166', '#f5b8d0', '#55a6e0', '#f05a3e', '#a9def9'];
 
 interface MindMapCanvasProps {
@@ -36,12 +44,21 @@ interface MindMapCanvasProps {
   goalCountsByWord: Record<string, number>;
   lightsOn: boolean;
   isNight: boolean;
-  onChange: (next: MindMapState, recordUndo?: boolean) => void;
+  /** Edits in a row with the same key undo as one step. */
+  onChange: (next: MindMapState, coalesceKey?: string) => void;
   onAddWord: (word: string, color: string) => void;
   onRemoveWord: (wordId: string, label: string) => void;
   onAddNote: (parentId: string, parentLabel: string) => void;
   onJumpToWordGoals: (wordId: string) => void;
   onNotify: (msg: string) => void;
+}
+
+/** Keeps a node reachable inside the canvas. */
+function clampPosition(x: number, y: number): { x: number; y: number } {
+  return {
+    x: Math.max(20, Math.min(MINDMAP_WIDTH - 140, Math.round(x))),
+    y: Math.max(66, Math.min(MINDMAP_HEIGHT - 80, Math.round(y))),
+  };
 }
 
 function getNodeCenter(node: MindMapNode): { x: number; y: number } {
@@ -78,20 +95,30 @@ export function MindMapCanvas({
     origX: number;
     origY: number;
     moved: boolean;
+    /** One drag is one undo step. */
+    gesture: string;
   } | null>(null);
 
   const resizeRef = useRef<{
     id: string;
     startX: number;
     origScale: number;
+    gesture: string;
   } | null>(null);
 
   const fitCanvas = useCallback(() => {
     const el = viewportRef.current;
     if (!el) return;
     const availW = Math.max(300, el.clientWidth - 28);
-    const next = Math.max(0.32, Math.min(1.0, Number((availW / MINDMAP_WIDTH).toFixed(2))));
+    // Phones stay at a readable size and scroll; wider screens fit the whole map
+    const minZoom = el.clientWidth < 640 ? 0.52 : 0.32;
+    const next = Math.max(minZoom, Math.min(1.0, Number((availW / MINDMAP_WIDTH).toFixed(2))));
     setZoom(next);
+    // Center the scroll position on the hub once the new zoom has painted
+    window.requestAnimationFrame(() => {
+      el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+      el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
+    });
   }, []);
 
   useEffect(() => {
@@ -113,13 +140,13 @@ export function MindMapCanvas({
     (s) => !existingWordLabels.has(s.label.toLowerCase()),
   );
 
-  const updateNode = (id: string, patch: Partial<MindMapNode>, recordUndo = false) => {
+  const updateNode = (id: string, patch: Partial<MindMapNode>, coalesceKey?: string) => {
     onChange(
       {
         ...mindMap,
         nodes: mindMap.nodes.map((n) => (n.id === id ? { ...n, ...patch } : n)),
       },
-      recordUndo,
+      coalesceKey,
     );
   };
 
@@ -148,7 +175,6 @@ export function MindMapCanvas({
         nodes: mindMap.nodes.filter((n) => n.id !== node.id),
         edges: mindMap.edges.filter((e) => e.fromId !== node.id && e.toId !== node.id),
       },
-      true,
     );
     setSelectedId(null);
   };
@@ -172,6 +198,7 @@ export function MindMapCanvas({
       origX: node.x,
       origY: node.y,
       moved: false,
+      gesture: `drag:${node.id}:${e.timeStamp}`,
     };
   };
 
@@ -181,14 +208,8 @@ export function MindMapCanvas({
     const dx = (e.clientX - d.startX) / zoom;
     const dy = (e.clientY - d.startY) / zoom;
     if (Math.abs(dx) > 2 || Math.abs(dy) > 2) d.moved = true;
-    updateNode(
-      d.id,
-      {
-        x: Math.max(20, Math.min(MINDMAP_WIDTH - 140, Math.round(d.origX + dx))),
-        y: Math.max(66, Math.min(MINDMAP_HEIGHT - 80, Math.round(d.origY + dy))),
-      },
-      false,
-    );
+    if (!d.moved) return;
+    updateNode(d.id, clampPosition(d.origX + dx, d.origY + dy), d.gesture);
   };
 
   const handleNodePointerUp = (e: React.PointerEvent) => {
@@ -203,10 +224,7 @@ export function MindMapCanvas({
       }
     }
     dragRef.current = null;
-    if (d.moved) {
-      playPaperSettle();
-      onChange({ ...mindMap }, true);
-    }
+    if (d.moved) playPaperSettle();
   };
 
   const handleResizeDown = (e: React.PointerEvent, node: MindMapNode) => {
@@ -219,7 +237,12 @@ export function MindMapCanvas({
         // Ignore
       }
     }
-    resizeRef.current = { id: node.id, startX: e.clientX, origScale: node.scale };
+    resizeRef.current = {
+      id: node.id,
+      startX: e.clientX,
+      origScale: node.scale,
+      gesture: `resize:${node.id}:${e.timeStamp}`,
+    };
   };
 
   const handleResizeMove = (e: React.PointerEvent) => {
@@ -228,7 +251,7 @@ export function MindMapCanvas({
     e.stopPropagation();
     const dx = (e.clientX - r.startX) / zoom;
     const nextScale = Math.max(0.7, Math.min(2.0, Number((r.origScale + dx / 180).toFixed(2))));
-    updateNode(r.id, { scale: nextScale }, false);
+    updateNode(r.id, { scale: nextScale }, r.gesture);
   };
 
   const handleResizeUp = (e: React.PointerEvent) => {
@@ -245,19 +268,31 @@ export function MindMapCanvas({
     }
     resizeRef.current = null;
     playPaperSettle();
-    onChange({ ...mindMap }, true);
+  };
+
+  const handleNodeKeyDown = (e: React.KeyboardEvent, node: MindMapNode) => {
+    // Keys typed into a node's text field belong to the text
+    if (e.target !== e.currentTarget) return;
+    const step = ARROW_STEPS[e.key];
+    if (step) {
+      e.preventDefault();
+      updateNode(node.id, clampPosition(node.x + step[0], node.y + step[1]), `keys:${node.id}`);
+    } else if (e.key === 'Delete' && node.kind !== 'root') {
+      e.preventDefault();
+      handleRemoveNode(node);
+    }
   };
 
   const byId = new Map(mindMap.nodes.map((n) => [n.id, n]));
   const selectedNode = mindMap.nodes.find((n) => n.id === selectedId) ?? null;
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 px-3 sm:px-6 py-3" style={{ background: 'var(--surface-backdrop)' }}>
+    <div className="flex flex-col flex-1 min-h-0 px-3 sm:px-6 pt-3 pb-6" style={{ background: 'var(--surface-backdrop)' }}>
       <div
-        className={`mx-auto w-full max-w-[1600px] flex flex-col flex-1 min-h-[540px] rounded-2xl border-[2.5px] overflow-hidden transition-colors duration-300 ${
+        className={`mx-auto w-full max-w-[1600px] flex flex-col flex-1 h-[72dvh] sm:h-auto min-h-[460px] sm:min-h-[540px] rounded-2xl border-[2.5px] overflow-hidden transition-colors duration-300 ${
           isNight
             ? 'bg-[#19152c] border-[#ffd166]/45 shadow-[6px_6px_0_#0b0814]'
-            : 'bg-[#faf7f0] border-[#231942] shadow-[6px_6px_0_#231942]'
+            : 'bg-[#faf7f0] border-[#231942] shadow-hard-6'
         }`}
       >
         {/* Compact Quick-Add Word Strip */}
@@ -270,18 +305,18 @@ export function MindMapCanvas({
         >
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
             <span
-              className={`font-stamp text-[10px] font-bold uppercase tracking-[0.16em] mr-1 ${
+              className={`text-xs font-semibold mr-1 ${
                 isNight ? 'text-[#c8c0dc]' : 'text-[#5a5075]'
               }`}
             >
-              Drop Word:
+              Add a word
             </span>
             {availableSuggestions.map((s) => (
               <button
                 key={s.label}
                 type="button"
                 onClick={() => onAddWord(s.label, s.color)}
-                className="min-h-[34px] px-2.5 rounded-full border-2 border-[#231942] text-xs font-bold text-[#231942] inline-flex items-center gap-1 shadow-[1.5px_1.5px_0_#231942] hover:-translate-y-0.5 transition-transform"
+                className="min-h-[36px] px-3 rounded-full border-2 border-[#231942] text-xs font-bold text-[#231942] inline-flex items-center gap-1 shadow-hard-2 hover:-translate-y-0.5 active:translate-y-0 transition-transform"
                 style={{ backgroundColor: s.color }}
               >
                 <Plus className="w-3 h-3" />
@@ -289,7 +324,7 @@ export function MindMapCanvas({
               </button>
             ))}
 
-            <div className="inline-flex items-center gap-1 ml-1">
+            <div className="inline-flex items-center gap-1 sm:ml-1">
               <input
                 type="text"
                 value={customWord}
@@ -300,14 +335,15 @@ export function MindMapCanvas({
                     handleAddCustomWord();
                   }
                 }}
-                placeholder="Custom word…"
+                maxLength={TEXT_LIMITS.mindMapText}
+                placeholder="Your own word"
                 aria-label="Add custom mind-map word"
-                className="w-32 sm:w-36 min-h-[34px] rounded-lg bg-white border-2 border-[#231942] px-2.5 text-xs font-medium text-[#231942] focus:outline-none focus:ring-2 focus:ring-[#2d63e2]"
+                className="w-32 sm:w-40 min-h-[36px] rounded-lg bg-paper border-2 border-line px-2.5 text-[13px] font-medium text-fg field"
               />
               <button
                 type="button"
                 onClick={handleAddCustomWord}
-                className="min-h-[34px] px-2.5 rounded-lg bg-[#231942] text-[#ffd166] text-xs font-bold hover:bg-[#362763]"
+                className="min-h-[36px] px-3 rounded-lg bg-solid text-solid-fg text-xs font-bold hover:bg-solid-hover transition-colors"
               >
                 Add
               </button>
@@ -322,7 +358,7 @@ export function MindMapCanvas({
                 setZoom((z) => Math.max(0.32, Number((z - 0.1).toFixed(2))));
               }}
               aria-label="Zoom out mind map"
-              className="w-8 h-8 rounded-lg hover:bg-[#ffd166]/60 inline-flex items-center justify-center"
+              className="w-9 h-9 rounded-lg hover:bg-wash transition-colors inline-flex items-center justify-center"
             >
               <ZoomOut className="w-4 h-4" />
             </button>
@@ -336,7 +372,7 @@ export function MindMapCanvas({
                 setZoom((z) => Math.min(1.25, Number((z + 0.1).toFixed(2))));
               }}
               aria-label="Zoom in mind map"
-              className="w-8 h-8 rounded-lg hover:bg-[#ffd166]/60 inline-flex items-center justify-center"
+              className="w-9 h-9 rounded-lg hover:bg-wash transition-colors inline-flex items-center justify-center"
             >
               <ZoomIn className="w-4 h-4" />
             </button>
@@ -348,7 +384,7 @@ export function MindMapCanvas({
               }}
               aria-label="Fit mind map"
               title="Fit mind map"
-              className="w-8 h-8 rounded-lg hover:bg-[#ffd166]/60 inline-flex items-center justify-center"
+              className="w-9 h-9 rounded-lg hover:bg-wash transition-colors inline-flex items-center justify-center"
             >
               <Maximize2 className="w-4 h-4" />
             </button>
@@ -358,7 +394,7 @@ export function MindMapCanvas({
         {/* Dotted-Grid Interactive Mind Map Viewport */}
         <div
           ref={viewportRef}
-          className="relative flex-1 overflow-auto"
+          className="mindmap-viewport relative flex-1 min-h-0 overflow-auto overscroll-contain"
           onClick={() => setSelectedId(null)}
         >
           <div
@@ -380,11 +416,11 @@ export function MindMapCanvas({
               {/* Subtle Studio Spread Corner Margin Stamp */}
               <div
                 aria-hidden="true"
-                className={`pointer-events-none select-none absolute bottom-5 right-6 z-0 font-stamp text-[11px] font-bold uppercase tracking-[0.24em] ${
-                  isNight ? 'text-[#ffd166]/30' : 'text-[#231942]/28'
+                className={`pointer-events-none select-none absolute bottom-5 right-6 z-0 font-stamp text-xs font-medium tracking-[0.04em] ${
+                  isNight ? 'text-[#ffd166]/60' : 'text-[#5a5075]'
                 }`}
               >
-                Spread 02 · Mind Map · Drag &amp; Link
+                Drag anything. Pluck the strings.
               </div>
               {/* Fairy String Lights across the top of the dotted grid */}
               <div className="pointer-events-none absolute top-0 inset-x-0 z-20">
@@ -457,6 +493,11 @@ export function MindMapCanvas({
                       transformOrigin: 'top left',
                     }}
                     className="group select-none cursor-grab active:cursor-grabbing touch-none"
+                    role="group"
+                    tabIndex={0}
+                    aria-label={`${node.text || 'Empty note'}. Arrow keys move it${node.kind === 'root' ? '' : ', Delete removes it'}.`}
+                    onKeyDown={(e) => handleNodeKeyDown(e, node)}
+                    onFocus={() => setSelectedId(node.id)}
                     onPointerDown={(e) => handleNodePointerDown(e, node)}
                     onPointerMove={handleNodePointerMove}
                     onPointerUp={handleNodePointerUp}
@@ -475,9 +516,9 @@ export function MindMapCanvas({
                           e.stopPropagation();
                           handleRemoveNode(node);
                         }}
-                        aria-label={`Remove ${node.text}`}
+                        aria-label={`Remove ${node.text || 'empty note'}`}
                         className={`absolute -top-3 -right-3 z-30 w-7 h-7 rounded-full bg-[#f05a3e] text-white border-2 border-[#231942] shadow-[2px_2px_0_#231942] inline-flex items-center justify-center transition-opacity ${
-                          isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
+                          isSelected ? 'opacity-100' : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100'
                         }`}
                       >
                         <X className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -501,24 +542,28 @@ export function MindMapCanvas({
 
                     {node.kind === 'root' && (
                       <div
-                        className={`rounded-2xl bg-[#231942] text-white border-[2.5px] border-[#231942] shadow-[6px_6px_0_#f05a3e] text-center transition-shadow ${
+                        className={`rounded-2xl bg-[#231942] text-white border-[2.5px] border-[var(--hub-line)] shadow-[6px_6px_0_#f05a3e] text-center transition-shadow ${
                           isSelected ? 'ring-4 ring-[#ffd166]' : ''
                         }`}
                         style={{
                           padding: `${Math.round(18 * node.scale)}px ${Math.round(28 * node.scale)}px`,
                         }}
                       >
-                        <div className="font-stamp text-[10px] font-bold uppercase tracking-[0.22em] text-[#ffd166]">
-                          Center Anchor
+                        <div className="font-stamp text-[11px] font-semibold tracking-[0.04em] text-[#ffd166]">
+                          Everything starts here
                         </div>
                         <input
                           type="text"
                           value={node.text}
                           onPointerDown={(e) => e.stopPropagation()}
-                          onChange={(e) => updateNode(node.id, { text: e.target.value }, false)}
+                          onChange={(e) => updateNode(node.id, { text: e.target.value }, `text:${node.id}`)}
+                          maxLength={TEXT_LIMITS.mindMapText}
                           aria-label="Center hub title"
-                          className="mt-1 bg-transparent text-center font-editorial font-bold text-white focus:outline-none w-56"
-                          style={{ fontSize: `${Math.round(24 * node.scale)}px` }}
+                          className="mt-1 bg-transparent text-center font-editorial font-bold text-white quiet-input quiet-input-dark"
+                          style={{
+                            fontSize: `${Math.round(24 * node.scale)}px`,
+                            width: `${Math.round(232 * node.scale)}px`,
+                          }}
                         />
                         <div className="mt-2">
                           <button
@@ -528,7 +573,7 @@ export function MindMapCanvas({
                               e.stopPropagation();
                               onAddNote(node.id, node.text);
                             }}
-                            className="px-2.5 py-1 rounded-full bg-white/15 hover:bg-[#ffd166] hover:text-[#231942] text-[10px] font-stamp font-bold inline-flex items-center gap-1 transition-colors"
+                            className="px-3 py-1.5 rounded-full bg-white/15 hover:bg-[#ffd166] hover:text-[#231942] text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
                           >
                             <Plus className="w-3 h-3" />
                             <span>Note</span>
@@ -539,7 +584,7 @@ export function MindMapCanvas({
 
                     {node.kind === 'category' && (
                       <div
-                        className={`rounded-2xl text-[#231942] border-[2.5px] border-[#231942] shadow-[4px_4px_0_#231942] ${
+                        className={`rounded-2xl text-[#231942] border-[2.5px] border-[#231942] shadow-hard-4 ${
                           isSelected ? 'ring-4 ring-[#2d63e2]/60' : ''
                         }`}
                         style={{
@@ -552,9 +597,10 @@ export function MindMapCanvas({
                           type="text"
                           value={node.text}
                           onPointerDown={(e) => e.stopPropagation()}
-                          onChange={(e) => updateNode(node.id, { text: e.target.value }, false)}
+                          onChange={(e) => updateNode(node.id, { text: e.target.value }, `text:${node.id}`)}
+                          maxLength={TEXT_LIMITS.mindMapText}
                           aria-label={`Word node ${node.text}`}
-                          className="bg-transparent text-center font-editorial font-bold text-[#231942] focus:outline-none w-full"
+                          className="bg-transparent quiet-input text-center font-editorial font-bold text-[#231942] w-full"
                           style={{ fontSize: `${Math.round(20 * node.scale)}px` }}
                         />
                         <div className="mt-1.5 flex items-center justify-center gap-1.5">
@@ -565,7 +611,7 @@ export function MindMapCanvas({
                               e.stopPropagation();
                               onAddNote(node.id, node.text);
                             }}
-                            className="px-2 py-0.5 rounded-full bg-white/85 hover:bg-white border border-[#231942] text-[10px] font-stamp font-bold inline-flex items-center gap-0.5"
+                            className="px-2.5 py-1 rounded-full bg-white/85 hover:bg-white text-[#231942] border border-[#231942] text-[11px] font-bold inline-flex items-center gap-0.5"
                           >
                             <Plus className="w-2.5 h-2.5" />
                             <span>Note</span>
@@ -578,7 +624,7 @@ export function MindMapCanvas({
                               onJumpToWordGoals(node.id);
                             }}
                             title="View tagged Vision Board goals"
-                            className="px-2 py-0.5 rounded-full bg-[#231942] text-[#ffd166] text-[10px] font-stamp font-bold hover:opacity-85"
+                            className="px-2.5 py-1 rounded-full bg-[#231942] text-[#ffd166] border border-[#231942] text-[11px] font-bold hover:bg-[#382964] transition-colors"
                           >
                             {linkedCount} {linkedCount === 1 ? 'goal' : 'goals'}
                           </button>
@@ -588,7 +634,7 @@ export function MindMapCanvas({
 
                     {node.kind === 'note' && (
                       <div
-                        className={`rounded-xl bg-white text-[#231942] border-2 border-[#231942] shadow-[3px_3px_0_#231942] ${
+                        className={`rounded-xl bg-white text-[#231942] border-2 border-[#231942] shadow-hard-3 ${
                           isSelected ? 'ring-4 ring-[#f05a3e]/50' : ''
                         }`}
                         style={{
@@ -602,10 +648,11 @@ export function MindMapCanvas({
                           rows={2}
                           value={node.text}
                           onPointerDown={(e) => e.stopPropagation()}
-                          onChange={(e) => updateNode(node.id, { text: e.target.value }, false)}
+                          onChange={(e) => updateNode(node.id, { text: e.target.value }, `text:${node.id}`)}
                           placeholder="Thing to keep in mind…"
+                          maxLength={TEXT_LIMITS.mindMapText}
                           aria-label="Mind map reminder note"
-                          className="w-full resize-none bg-transparent font-medium leading-snug text-[#231942] placeholder:text-[#867d9e] focus:outline-none"
+                          className="w-full resize-none bg-transparent font-medium leading-snug text-[#231942] placeholder:text-[#6f668b] focus:outline-none"
                           style={{ fontSize: `${Math.round(12 * node.scale)}px` }}
                         />
                       </div>
@@ -627,11 +674,11 @@ export function MindMapCanvas({
             }`}
           >
             <span
-              className={`font-stamp text-[10px] font-bold uppercase ${
+              className={`text-xs font-semibold capitalize ${
                 isNight ? 'text-[#c8c0dc]' : 'text-[#5a5075]'
               }`}
             >
-              {selectedNode.kind === 'root' ? 'Center' : selectedNode.kind}:
+              {selectedNode.kind === 'root' ? 'Center' : selectedNode.kind === 'category' ? 'Word' : 'Note'}
             </span>
             <button
               type="button"
@@ -640,11 +687,11 @@ export function MindMapCanvas({
                 updateNode(
                   selectedNode.id,
                   { scale: Math.max(0.7, Number((selectedNode.scale - 0.15).toFixed(2))) },
-                  true,
+                  `scale:${selectedNode.id}`,
                 );
               }}
               aria-label="Shrink selected node"
-              className="min-w-[34px] min-h-[34px] rounded-lg bg-white border-2 border-[#231942] font-stamp font-bold"
+              className="min-w-[40px] min-h-[40px] rounded-lg bg-paper text-fg border-2 border-line hover:bg-wash transition-colors font-stamp font-bold"
             >
               −
             </button>
@@ -658,16 +705,16 @@ export function MindMapCanvas({
                 updateNode(
                   selectedNode.id,
                   { scale: Math.min(2.0, Number((selectedNode.scale + 0.15).toFixed(2))) },
-                  true,
+                  `scale:${selectedNode.id}`,
                 );
               }}
               aria-label="Enlarge selected node"
-              className="min-w-[34px] min-h-[34px] rounded-lg bg-white border-2 border-[#231942] font-stamp font-bold"
+              className="min-w-[40px] min-h-[40px] rounded-lg bg-paper text-fg border-2 border-line hover:bg-wash transition-colors font-stamp font-bold"
             >
               +
             </button>
             {selectedNode.kind === 'category' && (
-              <div className="flex items-center gap-1 ml-2">
+              <div className="flex items-center gap-1.5 sm:ml-2">
                 {PALETTE.map((hex) => (
                   <button
                     key={hex}
@@ -688,12 +735,12 @@ export function MindMapCanvas({
                           ),
                           edges: updatedEdges,
                         },
-                        true,
                       );
                     }}
                     aria-label={`Set word color ${hex}`}
-                    className={`w-6 h-6 rounded-full border-2 border-[#231942] ${
-                      selectedNode.color === hex ? 'scale-110 ring-2 ring-[#231942]' : ''
+                    aria-pressed={selectedNode.color === hex}
+                    className={`w-8 h-8 rounded-full border-2 border-[#231942] transition-transform ${
+                      selectedNode.color === hex ? 'scale-110 ring-2 ring-fg ring-offset-2 ring-offset-[var(--well)]' : ''
                     }`}
                     style={{ backgroundColor: hex }}
                   />

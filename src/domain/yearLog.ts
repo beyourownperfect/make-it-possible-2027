@@ -8,19 +8,23 @@ import {
   type ActivityArea,
   type ActivityEvent,
   type BoardState,
+  TEXT_LIMITS,
   makeId,
 } from './board';
 import { countMissedTiles, countStampedTiles, getTileStatus } from './bingo';
 
-const MAX_LOG_EVENTS = 400;
+// Room for a full year of daily check-ins.
+export const MAX_LOG_EVENTS = 3000;
 
 export function appendActivityEvent(
   events: ActivityEvent[],
   area: ActivityArea,
-  summary: string,
+  rawSummary: string,
   dedupeKey?: string,
   windowMs = 45_000,
 ): ActivityEvent[] {
+  // Anything longer would fail validation on the next load and drop out of the log.
+  const summary = rawSummary.slice(0, TEXT_LIMITS.activitySummary);
   const now = new Date();
   const iso = now.toISOString();
 

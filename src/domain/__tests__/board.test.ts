@@ -1,12 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   BoardStateSchema,
   createStarterBingo,
   createStarterBoard,
+  getIsoWeekKey,
   isSafeHttpUrl,
+  shiftWeekKey,
 } from '../board';
 import { getBingoWinningLines, resizeBingoCard } from '../bingo';
 import { computeTwinePath, getItemPinAnchor } from '../twine';
+import { framePhoto } from '../poster';
 import { validateImageBytes } from '../imageValidation';
 import { appendActivityEvent, generateYearLogMarkdown } from '../yearLog';
 
@@ -111,4 +114,53 @@ describe('Make it POSSIBLE! domain logic', () => {
     expect(validateImageBytes(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])).ok).toBe(true);
     expect(validateImageBytes(new Uint8Array([0x3c, 0x73, 0x76, 0x67])).ok).toBe(false);
   });
+
+  it('parks goals that do not fit a smaller grid and brings them back', () => {
+    const big = createStarterBingo(4);
+    big.tiles[12] = { ...big.tiles[12]!, label: 'Run a marathon', mediaId: 'img_run' };
+    const small = resizeBingoCard(big, 3);
+    expect(small.tiles).toHaveLength(9);
+    expect(small.parkedTiles).toHaveLength(7);
+    expect(BoardStateSchema.shape.bingo.safeParse(small).success).toBe(true);
+
+    const back = resizeBingoCard(small, 4);
+    expect(back.tiles[12]).toMatchObject({ label: 'Run a marathon', mediaId: 'img_run' });
+    expect(back.parkedTiles).toHaveLength(0);
+    expect(resizeBingoCard(small, 5).tiles[12]?.label).toBe('Run a marathon');
+  });
+
+  it('frames poster photos like the goal cards', () => {
+    const box = { width: 100, height: 100 };
+    expect(framePhoto({ width: 400, height: 200 }, box, { posX: 50, posY: 50, zoom: 1 })).toEqual({
+      x: -50,
+      y: 0,
+      width: 200,
+      height: 100,
+    });
+    // Framed to the left edge, a zoom grows away from that edge
+    expect(framePhoto({ width: 400, height: 200 }, box, { posX: 0, posY: 0, zoom: 2 })).toEqual({
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 200,
+    });
+  });
+});
+
+describe('week navigation', () => {
+  const originalTz = process.env.TZ;
+  afterEach(() => {
+    process.env.TZ = originalTz;
+  });
+
+  it.each(['America/Los_Angeles', 'UTC', 'Asia/Kolkata', 'Pacific/Auckland'])(
+    'moves one week at a time in %s',
+    (tz) => {
+      process.env.TZ = tz;
+      expect(shiftWeekKey('2027-W10', 1)).toBe('2027-W11');
+      expect(shiftWeekKey('2027-W10', -1)).toBe('2027-W09');
+      expect(shiftWeekKey('2026-W53', 1)).toBe('2027-W01');
+      expect(getIsoWeekKey(new Date(2027, 0, 4))).toBe('2027-W01');
+    },
+  );
 });
