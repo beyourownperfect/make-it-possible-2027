@@ -117,7 +117,6 @@ export function MindMapCanvas({
     // Center the scroll position on the hub once the new zoom has painted
     window.requestAnimationFrame(() => {
       el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
-      el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
     });
   }, []);
 
@@ -289,7 +288,7 @@ export function MindMapCanvas({
   return (
     <div className="flex flex-col flex-1 min-h-0 px-3 sm:px-6 pt-3 pb-6" style={{ background: 'var(--surface-backdrop)' }}>
       <div
-        className={`mx-auto w-full max-w-[1600px] flex flex-col flex-1 h-[72dvh] sm:h-auto min-h-[460px] sm:min-h-[540px] rounded-2xl border-[2.5px] overflow-hidden transition-colors duration-300 ${
+        className={`mx-auto w-full max-w-[1600px] flex flex-col flex-1 min-h-[460px] sm:min-h-[540px] rounded-2xl border-[2.5px] overflow-hidden transition-colors duration-300 ${
           isNight
             ? 'bg-[#19152c] border-[#ffd166]/45 shadow-[6px_6px_0_#0b0814]'
             : 'bg-[#faf7f0] border-[#231942] shadow-hard-6'
@@ -391,10 +390,11 @@ export function MindMapCanvas({
           </div>
         </div>
 
-        {/* Dotted-Grid Interactive Mind Map Viewport */}
+        {/* The map shows at full height and only pans sideways, so scrolling up or down
+            over it always moves the page */}
         <div
           ref={viewportRef}
-          className="mindmap-viewport relative flex-1 min-h-0 overflow-auto overscroll-contain"
+          className="mindmap-viewport relative flex-auto shrink-0 overflow-x-auto overflow-y-hidden overscroll-x-contain"
           onClick={() => setSelectedId(null)}
         >
           <div
