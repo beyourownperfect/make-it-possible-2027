@@ -424,7 +424,7 @@ export function MindMapCanvas({
               </div>
               {/* Fairy String Lights across the top of the dotted grid */}
               <div className="pointer-events-none absolute top-0 inset-x-0 z-20">
-                <StringLights on={lightsOn} isNight={!lightsOn || isNight} />
+                <StringLights on={lightsOn} isNight={!lightsOn || isNight} zoom={zoom} />
               </div>
 
               {/* Curved Pluckable Mind-Map Strings */}
