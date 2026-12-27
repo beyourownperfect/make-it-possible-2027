@@ -6,7 +6,9 @@ import {
   getIsoWeekKey,
   shiftWeekKey,
 } from '../board';
-import { getBingoWinningLines, isReviewSeason, nextGoalIdea, resizeBingoCard } from '../bingo';
+import savedByV1 from './board-v1.0.fixture.json';
+import { repairBoard } from '../repair';
+import { clearDemoGoals, getBingoWinningLines, isReviewSeason, nextGoalIdea, resizeBingoCard } from '../bingo';
 import { framePhoto } from '../poster';
 import { validateImageBytes } from '../imageValidation';
 import { appendActivityEvent, generateYearLogMarkdown } from '../yearLog';
@@ -146,6 +148,48 @@ describe('goal helpers', () => {
     const second = nextGoalIdea(card);
     expect(second).not.toBe(first);
     expect(nextGoalIdea(card, second)).not.toBe(second);
+  });
+});
+
+describe('clearDemoGoals', () => {
+  const saved = () => repairBoard(savedByV1)!.board;
+  const labels = (b: ReturnType<typeof saved>) => b.bingo.tiles.map((t) => t.label);
+
+  it('blanks untouched sample goals and nothing else on the board', () => {
+    const before = saved();
+    const after = clearDemoGoals(before);
+    expect(labels(after)).toEqual(['Make and Publish 1 Own Song', '', '', '', '', '', '', '', '']);
+    const restored = after.bingo.tiles.map((t, i) => ({ ...t, label: labels(before)[i] }));
+    expect({ ...after, bingo: { ...after.bingo, tiles: restored } }).toEqual({
+      ...before,
+      demoGoalsCleared: true,
+    });
+  });
+
+  it('keeps a sample goal that someone made their own', () => {
+    const board = saved();
+    const t = board.bingo.tiles;
+    Object.assign(t[1]!, { mediaId: 'img' });
+    Object.assign(t[2]!, { backNote: 'With mum' });
+    Object.assign(t[3]!, { wordIds: ['w1'] });
+    Object.assign(t[4]!, { completionJournal: { prompt: 'p', entry: 'Done!', completedAt: '' } });
+    Object.assign(t[5]!, { status: 'done', stamped: true });
+    Object.assign(t[6]!, { stamped: true });
+    Object.assign(t[7]!, { status: 'missed' });
+    Object.assign(t[8]!, { label: 'Learn a song or craft skill!' });
+    expect(clearDemoGoals(board)).toEqual({ ...board, demoGoalsCleared: true });
+  });
+
+  it('clears parked goals and fillers, and never an idea picked afterwards', () => {
+    const board = saved();
+    board.bingo = resizeBingoCard(board.bingo, 4);
+    board.bingo.tiles[15]!.label = 'Add a 2027 goal';
+    board.bingo = resizeBingoCard(board.bingo, 3);
+    const cleared = clearDemoGoals(board);
+    expect(cleared.bingo.parkedTiles[6]!.label).toBe('');
+    cleared.bingo.tiles[1]!.label = nextGoalIdea(cleared.bingo, 'Read 12 books that move me');
+    expect(cleared.bingo.tiles[1]!.label).toBe('Take a slow weekend trip');
+    expect(clearDemoGoals(cleared)).toBe(cleared);
   });
 });
 

@@ -166,6 +166,8 @@ export const BoardStateSchema = z.object({
   twines: z.array(z.unknown()).default([]),
   doodles: z.array(z.unknown()).default([]),
   bingo: BingoCardSchema,
+  /** Set once the sample goals of early versions are gone, so an idea picked later is never taken for one. */
+  demoGoalsCleared: z.boolean().optional(),
   mindMap: MindMapStateSchema.default(() => createStarterMindMap()),
   weeklyHabits: z.array(WeeklyHabitSchema).default([]),
   weeklyReflections: z.record(z.string(), WeeklyReflectionSchema).default({}),
@@ -347,6 +349,7 @@ export function createStarterBoard(): BoardState {
     twines: [],
     doodles: [],
     bingo: createStarterBingo(3),
+    demoGoalsCleared: true,
     mindMap: createStarterMindMap(),
     weeklyHabits: createStarterHabits(),
     weeklyReflections: {},
