@@ -1,4 +1,4 @@
-import type { BingoCard, BingoStatus, BingoTile } from './board';
+import { type BingoCard, type BingoStatus, type BingoTile, GOAL_IDEAS, createBlankTile } from './board';
 
 export interface BingoLine {
   indices: number[];
@@ -8,6 +8,34 @@ export interface BingoLine {
 export function getTileStatus(tile: BingoTile): BingoStatus {
   if (tile.status) return tile.status;
   return tile.stamped ? 'done' : 'pending';
+}
+
+/** Nothing written, pictured, or decided yet. */
+export function isBlankTile(tile: BingoTile): boolean {
+  return (
+    !tile.label.trim() &&
+    !tile.mediaId &&
+    !tile.backNote.trim() &&
+    !tile.completionJournal?.entry.trim() &&
+    getTileStatus(tile) === 'pending'
+  );
+}
+
+export function goalName(tile: BingoTile | undefined): string {
+  return tile?.label.trim() || 'Untitled goal';
+}
+
+/** The next idea that is not on the board yet, going round the list from the given one. */
+export function nextGoalIdea(card: BingoCard, after = ''): string {
+  const used = new Set([...card.tiles, ...card.parkedTiles].map((t) => t.label.trim()));
+  const start = GOAL_IDEAS.indexOf(after) + 1;
+  const inOrder = [...GOAL_IDEAS.slice(start), ...GOAL_IDEAS.slice(0, start)];
+  return inOrder.find((idea) => !used.has(idea)) ?? inOrder[0]!;
+}
+
+/** The review belongs to the end of the board's own year. */
+export function isReviewSeason(year: number, today: Date): boolean {
+  return today >= new Date(year, 11, 1);
 }
 
 export function getBingoWinningLines(card: BingoCard): BingoLine[] {
@@ -41,27 +69,11 @@ export function countMissedTiles(tiles: BingoTile[]): number {
  */
 export function resizeBingoCard(card: BingoCard, nextSize: 3 | 4 | 5): BingoCard {
   const total = nextSize * nextSize;
-  const centerIdx = nextSize % 2 === 1 ? Math.floor(total / 2) : -1;
   const available = [...card.tiles, ...card.parkedTiles];
   const tiles: BingoTile[] = Array.from({ length: total }, (_, i) => {
     const existing = available[i];
     if (existing) return { ...existing, id: `bingo_${nextSize}_${i}` };
-    return {
-      id: `bingo_${nextSize}_${i}`,
-      label: i === centerIdx ? '2027 Anchor Goal' : 'Add a 2027 goal',
-      mediaId: null,
-      mediaPosX: 50,
-      mediaPosY: 50,
-      mediaZoom: 1,
-      backNote: '',
-      wordIds: [],
-      completionJournal: null,
-      stamped: false,
-      stampedAt: null,
-      stampRotation: ((i * 7) % 15) - 7,
-      stampStyle: i % 3 === 0 ? 'wax' : 'ink',
-      isFree: false,
-    };
+    return createBlankTile(nextSize, i);
   });
   const parkedTiles = available
     .slice(total)

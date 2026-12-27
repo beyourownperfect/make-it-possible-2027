@@ -8,6 +8,9 @@ interface GrowingTitleProps {
   maxLength: number;
   className?: string;
   placeholder?: string;
+  /** For a field that appears because someone asked to type. */
+  autoFocus?: boolean;
+  onBlur?: () => void;
 }
 
 export function GrowingTitle({
@@ -17,6 +20,8 @@ export function GrowingTitle({
   maxLength,
   className = '',
   placeholder,
+  autoFocus,
+  onBlur,
 }: GrowingTitleProps) {
   return (
     <div className={`grow-title ${className}`} data-value={value || placeholder}>
@@ -33,6 +38,8 @@ export function GrowingTitle({
         maxLength={maxLength}
         aria-label={label}
         placeholder={placeholder}
+        autoFocus={autoFocus}
+        onBlur={onBlur}
       />
     </div>
   );

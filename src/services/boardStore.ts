@@ -193,7 +193,9 @@ export function collectMediaIds(board: BoardState, snapshots: BoardSnapshot[] = 
       if (tile.mediaId) ids.add(tile.mediaId);
     }
     for (const item of b.items) {
-      if (item.kind === 'polaroid' && item.mediaId) ids.add(item.mediaId);
+      // Photos from the old wall still belong in a backup
+      const mediaId = (item as { mediaId?: unknown } | null)?.mediaId;
+      if (typeof mediaId === 'string' && mediaId) ids.add(mediaId);
     }
   }
   return ids;

@@ -4,11 +4,9 @@ import {
   createStarterBingo,
   createStarterBoard,
   getIsoWeekKey,
-  isSafeHttpUrl,
   shiftWeekKey,
 } from '../board';
-import { getBingoWinningLines, resizeBingoCard } from '../bingo';
-import { computeTwinePath, getItemPinAnchor } from '../twine';
+import { getBingoWinningLines, isReviewSeason, nextGoalIdea, resizeBingoCard } from '../bingo';
 import { framePhoto } from '../poster';
 import { validateImageBytes } from '../imageValidation';
 import { appendActivityEvent, generateYearLogMarkdown } from '../yearLog';
@@ -22,14 +20,6 @@ describe('Make it POSSIBLE! domain logic', () => {
     expect(starter.bingo.title).toBe('2027 Vision Board');
     expect(starter.mindMap.nodes).toHaveLength(1);
     expect(starter.mindMap.nodes[0]?.text).toBe('Vision Board 2027');
-  });
-
-  it('allows only safe http/https quote URLs', () => {
-    expect(isSafeHttpUrl('https://example.com/essay')).toBe(true);
-    expect(isSafeHttpUrl('http://example.com')).toBe(true);
-    expect(isSafeHttpUrl('javascript:alert(1)')).toBe(false);
-    expect(isSafeHttpUrl('data:text/html,hi')).toBe(false);
-    expect(isSafeHttpUrl('')).toBe(false);
   });
 
   it('detects winning lines and preserves wordIds + completionJournal on resize', () => {
@@ -104,13 +94,7 @@ describe('Make it POSSIBLE! domain logic', () => {
     expect(md).not.toContain('SUPER_SECRET_CAPSULE_TEXT');
   });
 
-  it('computes sagging catenary path and checks image magic bytes strictly', () => {
-    const starter = createStarterBoard();
-    const res = computeTwinePath(
-      getItemPinAnchor(starter.items[0]!),
-      getItemPinAnchor(starter.items[1]!),
-    );
-    expect(res.d.startsWith('M ')).toBe(true);
+  it('checks image magic bytes strictly', () => {
     expect(validateImageBytes(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])).ok).toBe(true);
     expect(validateImageBytes(new Uint8Array([0x3c, 0x73, 0x76, 0x67])).ok).toBe(false);
   });
@@ -144,6 +128,24 @@ describe('Make it POSSIBLE! domain logic', () => {
       width: 400,
       height: 200,
     });
+  });
+});
+
+describe('goal helpers', () => {
+  it('shows the year-end review from December 1 of the board year', () => {
+    expect(isReviewSeason(2027, new Date(2026, 11, 27))).toBe(false);
+    expect(isReviewSeason(2027, new Date(2027, 10, 30, 23, 59))).toBe(false);
+    expect(isReviewSeason(2027, new Date(2027, 11, 1))).toBe(true);
+    expect(isReviewSeason(2027, new Date(2028, 0, 9))).toBe(true);
+  });
+
+  it('never suggests an idea that is already on the board', () => {
+    const card = createStarterBingo(3);
+    const first = nextGoalIdea(card);
+    card.tiles[0]!.label = first;
+    const second = nextGoalIdea(card);
+    expect(second).not.toBe(first);
+    expect(nextGoalIdea(card, second)).not.toBe(second);
   });
 });
 

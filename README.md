@@ -7,19 +7,22 @@ A calm, playful, local-first **2027 Vision Board Studio** designed as an editori
 ## Highlights
 
 ### 1. Dimmed Arrival & Fairy String Lights
-- Every fresh visit opens gently dimmed with a **"Turn the lights on."** switch under unlit string lights — clicking it wakes Web Audio with a tactile switch sound and illuminates the full-width bulbs across both **Vision Board** and **Weekly**.
+- Every new visit opens gently dimmed with a **"Turn the lights on."** switch under unlit string lights. Flip the switch, or light the bulbs one by one. Reloading the page does not repeat it.
+- The bulbs on the **Vision Board** stay playable: tap one to switch it, or slide across them to play the string.
 - Toggle lights on/off anytime from the top bar lightbulb button.
 
 ### 2. 2027 Vision Board (`Vision Board` tab)
-- **Light & Dark Mode:** Dedicated **`Dark` / `Light`** button right on the Vision Board header switches the entire card, tiles, flip-backs, borders, filter chips, progress bar, and all text colors cleanly (synced with the top **Palette** menu: *Newsprint*, *Riso Mint*, *Butter Zine*, *Night Issue*).
+- **Light & Dark Mode:** one sun/moon button in the top bar, on every page.
+- **Blank squares:** a new board asks "What do you want in 2027?" on every square. Tap one to write on it, or tap **Idea** for a suggestion.
 - **Collapsed Grid Size Picker:** Defaults to a focused **`3×3`** grid (9 goals); **`4×4`** and **`5×5`** stay hidden inside the compact size dropdown until you want to expand. Goals that do not fit a smaller grid are kept and return when the grid grows again.
 - **Photo-Flip Goal Cards:** Drop, upload, or drag a JPEG/PNG/WebP image onto any square (EXIF stripped via Canvas compression, SVG blocked). Use the **`Move`** icon to **drag-to-frame** which part of the picture shows and zoom **`−` / `+`** (`1×`–`2.4×`).
 - **3D Flip Back:** Edit goal title, write what the picture means, tag to **Mind-Map Words**, switch badge style (`DONE ✓` / `YAY! ★`), and edit completion reflections.
-- **Year-End Review Mode:** Toggle **`Year-End Review`** at the end of 2027 to mark every goal **Done** (**green overlay**) or **Did not do** (**red overlay**) with a stacked green/red progress bar.
+- **Year-End Review Mode:** the **`Year-End Review`** button appears on December 1, 2027. Use it to mark every goal **Done** (**green overlay**) or **Did not do** (**red overlay**) with a stacked green/red progress bar.
 - **Completion Journaling Prompt:** Marking a goal **Done** opens a gentle, skippable reflection modal with rotating prompts (`↻ New prompt`) saved on the card back and logged into `YEAR_LOG_2027.md`.
 
 ### 3. Weekly Check-In & Dotted-Grid Mind Map (`Weekly` tab)
 - **Tactile Habit Tracker (`Sunday Ritual Sheet`):** Real Mon–Sun date tiles highlighting today, 1-click **`Today`** check-in button, gentle weekly targets (`1×`–`7×/wk`), Word-linked color badges, inline editing, and a **Two-Line Reflection** card (*One focus* + *One small win*).
+- **Year view:** every week of the year for each habit, by month, with its check-ins. Tap a square to open that week.
 - **Empty Dotted-Grid `Vision Board 2027` Mind Map:** Start clean around the center **`Vision Board 2027`** anchor, drop in life-area Words (**`+ Health`**, **`+ Wealth`**, **`+ Relationship`**, **`+ Creativity`**, or custom words), drag freely, resize with **`−` / `+`** or the **`↘`** corner handle (`0.7×`–`2.0×`), pull curved pluckable strings out to **"things to keep in mind"** notes, and click **`X goals`** to jump straight to tagged Vision Board photos.
 
 ### 4. Archive & Living `YEAR_LOG_2027.md` (`Archive` tab)
@@ -31,7 +34,7 @@ A calm, playful, local-first **2027 Vision Board Studio** designed as an editori
 ### 5. Time Capsule, Page Guide & Foley Audio
 - **Perforated `DO NOT PEEK` Time Capsule Letter:** Seal a letter to Dec 31, 2027 with live countdown and gentle tear-strip early open. While sealed, its body text is **never** included in `YEAR_LOG_2027.md`.
 - **Context-Aware `? Guide` Button:** Available on every tab (and directly inside the Weekly Check-In header).
-- **Procedural Foley & Ambience Studio:** 24+ organic Web Audio sounds with micro-pitch variance and stereo panning, plus optional **Hearth**, **Rain**, and **Vinyl** ambient loops.
+- **Procedural Foley & Ambience Studio:** Organic Web Audio sounds with micro-pitch variance and stereo panning, plus optional **Hearth**, **Rain**, and **Vinyl** ambient loops.
 
 ### 6. Keyboard & Undo
 - **Undo / redo** (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`) covers goals, words, notes, habits, and reflections. A burst of typing or one drag is one step. Undo never takes back the Time Capsule letter, except after a snapshot restore or a backup import.
@@ -56,6 +59,12 @@ npm run build
 - On the first edit the app asks the browser to keep the board permanently (`navigator.storage.persist()`). **Archive** shows whether it agreed, and what to do if not.
 - Safari can clear a site's data after 7 days of browsing without a visit. Adding the site to the Home Screen avoids this, which is why there is a web app manifest. The Home Screen copy has its own storage, so move a board there with Export and Import Backup.
 - A backup reminder appears when the board has changed and there has been no backup for 30 days, or 7 days if the browser has not agreed to keep it.
+
+## How offline opening works
+- The build writes `sw.js` from `offline/worker.js`. After one visit, the site opens without a connection.
+- Online, the page itself always comes from the network first, so a deploy shows up as before. The kept copy is replaced once the old version's tabs are closed.
+- It stores only the site's own files and fonts. Boards and photos stay in IndexedDB.
+- It is off in `npm run dev`. Use `npm run build && npm run preview` to try it.
 
 ## Notes & Known Limitations
 - **Local-only storage:** All data lives in IndexedDB (`mip2027:*`). Clearing browser data, private windows, and losing the device all erase it. Use **Archive → Export Backup** periodically so you keep a portable copy.

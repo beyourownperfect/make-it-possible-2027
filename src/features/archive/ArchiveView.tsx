@@ -13,7 +13,7 @@ import {
   makeId,
 } from '../../domain/board';
 import { repairBoard, repairSnapshot } from '../../domain/repair';
-import { countStampedTiles } from '../../domain/bingo';
+import { countStampedTiles, isBlankTile } from '../../domain/bingo';
 import {
   blobToDataUrl,
   collectMediaIds,
@@ -386,7 +386,7 @@ export function ArchiveView({
                     <span className="font-editorial font-bold text-base">{snap.label}</span>
                   </div>
                   <p className="text-xs text-fg-muted font-stamp mt-0.5">
-                    {new Date(snap.createdAt).toLocaleDateString()} · {snap.board.bingo.tiles.length} goals ·{' '}
+                    {new Date(snap.createdAt).toLocaleDateString()} · {snap.board.bingo.tiles.filter((t) => !isBlankTile(t)).length} goals ·{' '}
                     {snap.stampedBingoCount} done
                   </p>
                 </div>

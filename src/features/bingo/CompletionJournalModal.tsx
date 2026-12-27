@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { CheckCircle2, RefreshCw, X } from 'lucide-react';
 import { type BingoTile, type MindMapNode, TEXT_LIMITS } from '../../domain/board';
 import { useDialog } from '../../components/useDialog';
+import { goalName } from '../../domain/bingo';
 import { pickCompletionPrompt } from '../../domain/journalPrompts';
 import { playSaveChime, playSoftTap } from '../../audio/foley';
 
@@ -91,7 +92,7 @@ export function CompletionJournalModal({
                     Goal Completed · Pause &amp; Note It
                   </div>
                   <h2 className="font-editorial text-xl font-bold text-[#14201b] leading-tight">
-                    {tile.label}
+                    {goalName(tile)}
                   </h2>
                 </div>
               </div>
@@ -111,7 +112,7 @@ export function CompletionJournalModal({
                   {imageUrl && (
                     <img
                       src={imageUrl}
-                      alt={tile.label}
+                      alt={goalName(tile)}
                       className="w-14 h-14 rounded-lg object-cover border-2 border-line shrink-0"
                     />
                   )}

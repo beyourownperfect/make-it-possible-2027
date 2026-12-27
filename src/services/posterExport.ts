@@ -21,8 +21,6 @@ const BUTTER = '#ffd166';
 
 const THEMES: Record<BoardState['surface'], PosterTheme> = {
   newsprint: { page: '#f8f6f0', frame: INK, card: '#ffffff', cardText: INK, line: INK, accent: '#2d63e2' },
-  'riso-mint': { page: '#ebf6ef', frame: '#1d322b', card: '#ffffff', cardText: '#1d322b', line: '#1d322b', accent: '#2f8562' },
-  butter: { page: '#fff6d9', frame: INK, card: '#ffffff', cardText: INK, line: INK, accent: '#f05a3e' },
   night: { page: '#1b1730', frame: '#110e1f', card: '#262044', cardText: CREAM, line: BUTTER, accent: BUTTER },
 };
 
