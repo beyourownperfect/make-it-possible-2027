@@ -1,4 +1,11 @@
-import { type BingoCard, type BingoStatus, type BingoTile, GOAL_IDEAS, createBlankTile } from './board';
+import {
+  type BingoCard,
+  type BingoStatus,
+  type BingoTile,
+  type BoardState,
+  GOAL_IDEAS,
+  createBlankTile,
+} from './board';
 
 export interface BingoLine {
   indices: number[];
@@ -23,6 +30,35 @@ export function isBlankTile(tile: BingoTile): boolean {
 
 export function goalName(tile: BingoTile | undefined): string {
   return tile?.label.trim() || 'Untitled goal';
+}
+
+/** Boards used to open with these goals already written, each in its own square. */
+function isUntouchedDemoGoal(tile: BingoTile, index: number): boolean {
+  const isDemoText =
+    tile.label === GOAL_IDEAS[index] ||
+    tile.label === '2027 Anchor Goal' ||
+    tile.label === 'Add a 2027 goal';
+  return isDemoText && tile.wordIds.length === 0 && isBlankTile({ ...tile, label: '' });
+}
+
+/**
+ * Blanks the sample goals nobody changed, once per board. A square with its own words, a photo,
+ * a note, a tag, a reflection, or a Done or Did not do mark stays.
+ */
+export function clearDemoGoals(board: BoardState): BoardState {
+  if (board.demoGoalsCleared) return board;
+  const { tiles, parkedTiles } = board.bingo;
+  const clear = (offset: number) => (tile: BingoTile, i: number) =>
+    isUntouchedDemoGoal(tile, offset + i) ? { ...tile, label: '' } : tile;
+  return {
+    ...board,
+    demoGoalsCleared: true,
+    bingo: {
+      ...board.bingo,
+      tiles: tiles.map(clear(0)),
+      parkedTiles: parkedTiles.map(clear(tiles.length)),
+    },
+  };
 }
 
 /** The next idea that is not on the board yet, going round the list from the given one. */

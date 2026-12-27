@@ -23,7 +23,7 @@ import {
   createStarterBoard,
   makeId,
 } from '../domain/board';
-import { goalName, isBlankTile } from '../domain/bingo';
+import { clearDemoGoals, goalName, isBlankTile } from '../domain/bingo';
 import { type EditOptions, createHistory, historyReducer } from '../domain/history';
 import { appendActivityEvent, generateYearLogMarkdown } from '../domain/yearLog';
 import {
@@ -213,7 +213,9 @@ export function App() {
       if (loaded.status === 'ok') boardSave.markSaved(loaded.board);
       snapshotsSave.markSaved(loadedSnaps);
       eventsSave.markSaved(loadedEvents);
-      dispatch({ type: 'load', board: loaded.board });
+      // A board cleared here is not the one marked as saved, so autosave stores it
+      const board = clearDemoGoals(loaded.board);
+      dispatch({ type: 'load', board });
       setSnapshots(loadedSnaps);
       setEvents(loadedEvents);
       setCanSave(loaded.status !== 'unavailable');
@@ -221,6 +223,8 @@ export function App() {
         notify('This browser is blocking storage, so changes will not be kept.', 8000);
       } else if (loaded.status === 'repaired') {
         notify('Part of your saved board was damaged and has been repaired.', 8000);
+      } else if (board.bingo.tiles.some((t, i) => t.label !== loaded.board.bingo.tiles[i]?.label)) {
+        notify('Sample goals you had not changed are now blank squares, ready for your own.', 8000);
       }
     },
     // The three autosave objects only hold stable callbacks.
@@ -475,7 +479,7 @@ export function App() {
 
   const handleRestoreSnapshot = (snap: BoardSnapshot) => {
     playPaperSettle();
-    editBoard(() => snap.board, { undoable: true, wholeBoard: true });
+    editBoard(() => clearDemoGoals(snap.board), { undoable: true, wholeBoard: true });
     logEvent('system', `Restored snapshot "${snap.label}"`);
     setView('bingo');
   };
@@ -485,7 +489,7 @@ export function App() {
     importedSnaps: BoardSnapshot[],
     importedEvents: ActivityEvent[],
   ) => {
-    editBoard(() => importedBoard, { undoable: true, wholeBoard: true });
+    editBoard(() => clearDemoGoals(importedBoard), { undoable: true, wholeBoard: true });
     setSnapshots(importedSnaps);
     setEvents(importedEvents);
   };
