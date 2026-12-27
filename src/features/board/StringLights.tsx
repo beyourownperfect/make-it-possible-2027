@@ -1,4 +1,5 @@
-// String lights draped edge to edge across Vision Board, Weekly, and Arrival.
+// String lights draped edge to edge across Vision Board and Weekly. The welcome curtain has none
+// of its own: the Vision Board's string hangs in front of it.
 // The garland is drawn at its real pixel width, so bulbs keep their size and
 // phones simply get fewer of them. Bulbs come on one after another.
 // Interactive ones can be tapped, or strummed by sliding across them. That is a bonus for
@@ -10,16 +11,18 @@ import { playBulbNote } from '../../audio/foley';
 const BULB_COLORS = ['#ffd166', '#f05a3e', '#55a6e0', '#46a87e', '#f5b8d0'];
 const HEIGHT = 66;
 const SAG = 26;
+/** One bulb size everywhere. */
+const SIZE = 1.25;
+/** How long the bulbs take to come on from left to right. */
+const WAVE_MS = 700;
 const NONE: ReadonlySet<number> = new Set();
 
 interface StringLightsProps {
   on: boolean;
   isNight: boolean;
   interactive?: boolean;
-  /** Bulb size. The arrival curtain uses bigger ones. */
-  scale?: number;
-  /** How long the bulbs take to come on from left to right. */
-  waveMs?: number;
+  /** Zoom of the surface the string hangs on, so the bulbs can cancel it out. */
+  zoom?: number;
   /** Someone lit every bulb by hand. */
   onAllLit?: () => void;
 }
@@ -40,10 +43,10 @@ export const StringLights = memo(function StringLights({
   on,
   isNight,
   interactive = false,
-  scale = 1,
-  waveMs = 420,
+  zoom = 1,
   onAllLit,
 }: StringLightsProps) {
+  const scale = SIZE / zoom;
   const ref = useRef<SVGSVGElement | null>(null);
   const uid = useId().replace(/\W/g, '');
   const [width, setWidth] = useState(1000);
@@ -123,7 +126,7 @@ export const StringLights = memo(function StringLights({
       viewBox={`0 0 ${width} ${HEIGHT}`}
       preserveAspectRatio="none"
       style={{ height: HEIGHT * scale }}
-      className={`w-full block overflow-visible ${
+      className={`string-lights w-full block overflow-visible ${
         interactive ? 'select-none touch-pan-y' : 'pointer-events-none'
       }`}
       aria-hidden="true"
@@ -175,7 +178,7 @@ export const StringLights = memo(function StringLights({
         const color = BULB_COLORS[b.colorIdx] ?? '#ffd166';
         const lit = on !== flipped.has(b.i);
         // A bulb switched by hand answers at once
-        const delay = lit === on ? `${Math.round((b.i / count) * waveMs)}ms` : '0ms';
+        const delay = lit === on ? `${Math.round((b.i / count) * WAVE_MS)}ms` : '0ms';
         return (
           <g key={b.i} transform={`translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})`}>
             <g

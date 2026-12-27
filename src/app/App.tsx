@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { MotionConfig, AnimatePresence, motion, useIsPresent } from 'motion/react';
+import { MotionConfig, AnimatePresence, motion } from 'motion/react';
 import {
   Archive,
   Grid3X3,
@@ -61,11 +61,10 @@ import { isDialogOpen, useDialog } from '../components/useDialog';
 import { BackupReminder } from '../components/BackupReminder';
 import { SoundPopover } from '../components/SoundPopover';
 import { PageGuideModal } from '../components/PageGuideModal';
-import { StringLights } from '../features/board/StringLights';
 import { WeeklyDeskPanel } from '../features/weekly/WeeklyDeskPanel';
 import { MindMapCanvas } from '../features/mindmap/MindMapCanvas';
 import { createCategoryNode, createNoteNode } from '../domain/mindMapHelpers';
-import { BingoView } from '../features/bingo/BingoView';
+import { BingoView, type CurtainState } from '../features/bingo/BingoView';
 import { CompletionJournalModal } from '../features/bingo/CompletionJournalModal';
 import { ArchiveView } from '../features/archive/ArchiveView';
 import { TimeCapsuleModal } from '../features/time-capsule/TimeCapsuleModal';
@@ -86,28 +85,7 @@ function wasWelcomed(): boolean {
   }
 }
 
-// The curtain's props freeze once it starts leaving, so its bulbs light on exit instead
-function ArrivalLights({ onAllLit }: { onAllLit: () => void }) {
-  const isPresent = useIsPresent();
-  return (
-    <>
-      <div
-        aria-hidden="true"
-        className={`arrival-glow pointer-events-none absolute inset-0 ${isPresent ? '' : 'is-lit'}`}
-      />
-      <div className="absolute top-0 inset-x-0">
-        <StringLights
-          on={!isPresent}
-          isNight
-          interactive={isPresent}
-          scale={1.5}
-          waveMs={800}
-          onAllLit={onAllLit}
-        />
-      </div>
-    </>
-  );
-}
+const CURTAIN_HOLD_MS = 1100;
 
 export function App() {
   const [history, dispatch] = useReducer(historyReducer, undefined, () =>
@@ -119,13 +97,21 @@ export function App() {
   const [canSave, setCanSave] = useState(false);
   const [snapshots, setSnapshots] = useState<BoardSnapshot[]>([]);
   const { mediaUrls, addPhoto } = usePhotoUrls(board.bingo.tiles);
-  const [view, setView] = useState<ViewTab>('bingo');
+  const [view, showView] = useState<ViewTab>('bingo');
+  // Pages fade in when switching. The first one must not: a fade would trap the string
+  // lights behind the curtain while it runs.
+  const [hasSwitchedView, setHasSwitchedView] = useState(false);
+  const setView = useCallback((next: ViewTab) => {
+    setHasSwitchedView(true);
+    showView(next);
+  }, []);
   const [activeWordFilter, setActiveWordFilter] = useState<string | null>(null);
   const [journalTile, setJournalTile] = useState<BingoTile | null>(null);
   const [showCapsule, setShowCapsule] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   // Every new visit opens on the welcome curtain. Reloading the page does not repeat it.
   const [arrivalDismissed, setArrivalDismissed] = useState(wasWelcomed);
+  const [curtain, setCurtain] = useState<CurtainState>(arrivalDismissed ? 'gone' : 'dark');
   const [lightsOn, setLightsOn] = useState(arrivalDismissed);
   const [toast, setToast] = useState<string | null>(null);
   const [mdHandle, setMdHandle] = useState<LocalMarkdownHandle | null>(null);
@@ -523,12 +509,29 @@ export function App() {
     setArrivalDismissed(true);
     playLightSwitch(true);
     playLightsWave();
+    window.setTimeout(() => setCurtain((c) => (c === 'dark' ? 'lifting' : c)), CURTAIN_HOLD_MS);
     try {
       sessionStorage.setItem(WELCOMED_KEY, '1');
     } catch {
       // It will simply greet again
     }
   }, []);
+
+  // The page stays put behind the curtain, so its string lights stay in view
+  useEffect(() => {
+    if (arrivalDismissed) return;
+    document.documentElement.scrollTop = 0;
+    const hold = (e: WheelEvent | TouchEvent) => {
+      const isZooming = e instanceof WheelEvent ? e.ctrlKey : e.touches.length > 1;
+      if (!isZooming && e.cancelable) e.preventDefault();
+    };
+    window.addEventListener('wheel', hold, { passive: false });
+    window.addEventListener('touchmove', hold, { passive: false });
+    return () => {
+      window.removeEventListener('wheel', hold);
+      window.removeEventListener('touchmove', hold);
+    };
+  }, [arrivalDismissed]);
 
   const arrivalRef = useDialog<HTMLDivElement>({ open: !arrivalDismissed });
   return (
@@ -697,8 +700,8 @@ export function App() {
         </header>
 
         {/* Main Active View */}
-        <main key={view} className="view-enter flex-1 flex flex-col min-h-0">
-          {view !== 'archive' && safekeeping.backupDue && (
+        <main key={view} className={`${hasSwitchedView ? 'view-enter ' : ''}flex-1 flex flex-col min-h-0`}>
+          {view !== 'archive' && safekeeping.backupDue && curtain === 'gone' && (
             <BackupReminder
               onBackUp={() => {
                 playSoftTap();
@@ -718,6 +721,8 @@ export function App() {
               onWordFilterChange={setActiveWordFilter}
               mediaUrls={mediaUrls}
               lightsOn={lightsOn}
+              curtain={curtain}
+              onAllLit={turnLightsOn}
               isNight={isNight}
               year={board.year}
               onChange={handleBingoChange}
@@ -829,8 +834,8 @@ export function App() {
           onClose={() => setShowCapsule(false)}
         />
 
-        {/* Initial Dimmed Arrival Curtain — unlit string lights sit right across the top */}
-        <AnimatePresence>
+        {/* Welcome curtain. The Vision Board's string lights hang in front of it. */}
+        <AnimatePresence onExitComplete={() => setCurtain('gone')}>
           {!arrivalDismissed && (
             <motion.div
               ref={arrivalRef}
@@ -839,25 +844,30 @@ export function App() {
               aria-label="Turn the lights on"
               initial={{ opacity: 1 }}
               // Hold while the bulbs light one after another, then lift the curtain
-              exit={{ opacity: 0, pointerEvents: 'none', transition: { duration: 0.7, delay: 1.1, ease: 'easeOut' } }}
-              className="arrival fixed inset-0 z-50 flex flex-col items-center justify-center p-6 bg-[#130f22]/[0.88] backdrop-blur-[2px] overflow-hidden"
+              exit={{ opacity: 0, pointerEvents: 'none', transition: { duration: 0.7, delay: CURTAIN_HOLD_MS / 1000, ease: 'easeOut' } }}
+              className="arrival fixed inset-0 z-50 flex flex-col items-center justify-center [@media(max-height:560px)]:justify-end p-6 bg-[#130f22]/[0.88] backdrop-blur-[2px] overflow-hidden"
             >
-              <ArrivalLights onAllLit={turnLightsOn} />
+              <motion.div
+                aria-hidden="true"
+                initial={{ opacity: 0 }}
+                exit={{ opacity: 1, transition: { duration: 0.9 } }}
+                className="arrival-glow pointer-events-none absolute inset-0"
+              />
 
               <motion.div
                 initial={{ opacity: 0, y: 12, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, scale: 1.04, y: -8, transition: { duration: 0.35 } }}
                 transition={{ type: 'spring', stiffness: 300, damping: 26 }}
-                className="relative w-full max-w-sm rounded-2xl bg-[#1e1836] text-[#faf6ed] border-2 border-[#ffd166]/65 shadow-[6px_6px_0_#0b0814] p-7 text-center"
+                className="relative w-full max-w-sm rounded-2xl bg-[#1e1836] text-[#faf6ed] border-2 border-[#ffd166]/65 shadow-[6px_6px_0_#0b0814] p-7 [@media(max-height:560px)]:p-4 text-center"
               >
-                <span className="inline-block font-stamp text-[11px] font-semibold tracking-[0.06em] px-2.5 py-1 rounded-sm bg-[#ffd166]/15 text-[#ffd166] border border-[#ffd166]/35">
+                <span className="inline-block [@media(max-height:560px)]:hidden font-stamp text-[11px] font-semibold tracking-[0.06em] px-2.5 py-1 rounded-sm bg-[#ffd166]/15 text-[#ffd166] border border-[#ffd166]/35">
                   Make it POSSIBLE! · 2027
                 </span>
-                <h2 className="mt-4 font-editorial text-4xl sm:text-5xl font-bold leading-[1.05] tracking-[-0.015em] text-white text-balance">
+                <h2 className="mt-4 [@media(max-height:560px)]:mt-0 [@media(max-height:560px)]:text-3xl font-editorial text-4xl sm:text-5xl font-bold leading-[1.05] tracking-[-0.015em] text-white text-balance">
                   Turn the lights on.
                 </h2>
-                <p className="mt-3 text-[15px] text-[#c8c0dc] leading-relaxed text-pretty">
+                <p className="mt-3 [@media(max-height:560px)]:hidden text-[15px] text-[#c8c0dc] leading-relaxed text-pretty">
                   Flip the switch, or tap the bulbs one by one, and step into your 2027 vision board.
                 </p>
                 <button

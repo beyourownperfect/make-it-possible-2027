@@ -121,7 +121,8 @@ describe('welcome lights', () => {
 
   it('opens when every bulb is lit by hand, and does not repeat on a reload', async () => {
     render(<App />);
-    for (const bulb of curtain()!.querySelectorAll('[data-bulb]')) {
+    expect(curtain()).toBeInTheDocument();
+    for (const bulb of document.querySelectorAll('[data-bulb]')) {
       fireEvent.pointerDown(bulb);
       fireEvent.pointerUp(bulb);
     }
@@ -188,7 +189,7 @@ describe('keeping the board safe', () => {
   it('suggests a backup when one is overdue, and remembers Not now', async () => {
     await set(RECORD_KEY, { firstEditAt: '2026-01-01T00:00:00.000Z', lastBackupAt: null, snoozedAt: null });
     const user = await openApp();
-    await user.click(screen.getByRole('button', { name: /not now/i }));
+    await user.click(await screen.findByRole('button', { name: /not now/i }, { timeout: 4000 }));
     expect(screen.queryByText(/time for a backup/i)).not.toBeInTheDocument();
     await waitFor(async () => expect((await get(RECORD_KEY)).snoozedAt).toBeTruthy());
 

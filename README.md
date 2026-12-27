@@ -7,7 +7,7 @@ A calm, playful, local-first **2027 Vision Board Studio** designed as an editori
 ## Highlights
 
 ### 1. Dimmed Arrival & Fairy String Lights
-- Every new visit opens gently dimmed with a **"Turn the lights on."** switch under unlit string lights. Flip the switch, or light the bulbs one by one. Reloading the page does not repeat it.
+- Every new visit opens gently dimmed with a **"Turn the lights on."** switch and the board's own string lights, unlit. Flip the switch, or light the bulbs one by one. Reloading the page does not repeat it.
 - The bulbs on the **Vision Board** stay playable: tap one to switch it, or slide across them to play the string.
 - Toggle lights on/off anytime from the top bar lightbulb button.
 

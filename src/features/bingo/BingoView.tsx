@@ -51,6 +51,9 @@ import { GrowingTitle } from '../../components/GrowingTitle';
 import { useToday } from '../weekly/useToday';
 import { StringLights } from '../board/StringLights';
 
+/** The welcome curtain: in front of the page, fading away, or not there. */
+export type CurtainState = 'dark' | 'lifting' | 'gone';
+
 interface BingoViewProps {
   bingo: BingoCard;
   words: MindMapNode[];
@@ -58,6 +61,9 @@ interface BingoViewProps {
   onWordFilterChange: (wordId: string | null) => void;
   mediaUrls: Record<string, string>;
   lightsOn: boolean;
+  curtain: CurtainState;
+  /** Someone lit every bulb by hand during the welcome. */
+  onAllLit: () => void;
   isNight: boolean;
   year: number;
   /** Edits in a row with the same key undo as one step. */
@@ -93,6 +99,8 @@ export function BingoView({
   onWordFilterChange,
   mediaUrls,
   lightsOn,
+  curtain,
+  onAllLit,
   isNight,
   year,
   onChange,
@@ -288,7 +296,16 @@ export function BingoView({
             isNight ? 'border-[#ffd166]/45' : 'border-[#231942]'
           } ${lightsOn && !isNight ? 'bg-[#fff9e6]' : lightsOn && isNight ? 'bg-[#130f22]' : 'bg-[#2a2344]'}`}
         >
-          <StringLights on={lightsOn} isNight={!lightsOn || isNight} interactive />
+          {/* During the welcome this very string hangs in front of the curtain, so nothing changes
+              size or place when the curtain lifts */}
+          <div className={curtain === 'gone' ? undefined : 'relative z-[60]'}>
+            <StringLights
+              on={lightsOn}
+              isNight={!lightsOn || isNight || curtain === 'dark'}
+              interactive
+              onAllLit={curtain === 'dark' ? onAllLit : undefined}
+            />
+          </div>
         </div>
 
         <div className="p-3.5 min-[400px]:p-4 sm:p-7">
