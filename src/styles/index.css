@@ -84,6 +84,37 @@
   box-shadow: 0 2px 0 #ffd166;
 }
 
+/* Title fields that wrap: the ::after copy of the text sets the height */
+.grow-title {
+  display: grid;
+}
+.grow-title::after {
+  content: attr(data-value) ' ';
+  visibility: hidden;
+  white-space: pre-wrap;
+}
+.grow-title > textarea,
+.grow-title::after {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.grow-title > textarea {
+  display: block;
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+}
+.quiet-input:focus-within {
+  box-shadow: 0 2px 0 var(--focus);
+}
+
 /* Header buttons */
 .tool-btn {
   background: var(--surface-pill-bg);

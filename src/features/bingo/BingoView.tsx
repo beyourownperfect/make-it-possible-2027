@@ -44,6 +44,7 @@ import {
   playWaxPress,
 } from '../../audio/foley';
 import { useDialog } from '../../components/useDialog';
+import { GrowingTitle } from '../../components/GrowingTitle';
 import { StringLights } from '../board/StringLights';
 
 interface BingoViewProps {
@@ -150,6 +151,7 @@ export function BingoView({
   }, [lines]);
 
   const wordById = useMemo(() => new Map(words.map((w) => [w.id, w])), [words]);
+  const activeWord = activeWordFilter ? wordById.get(activeWordFilter) : undefined;
   const doneCount = countStampedTiles(bingo.tiles);
   const missedCount = countMissedTiles(bingo.tiles);
   const totalCount = bingo.tiles.length || 1;
@@ -556,6 +558,15 @@ export function BingoView({
             </motion.div>
           )}
 
+          {activeWord && !bingo.tiles.some((t) => t.wordIds.includes(activeWord.id)) && (
+            <p
+              role="status"
+              className="mt-4 px-4 py-3 rounded-xl border-2 border-dashed border-line-soft text-sm text-fg-muted"
+            >
+              No goals are tagged {activeWord.text} yet. Choose All, flip a goal, and tap + {activeWord.text}.
+            </p>
+          )}
+
           {/* Photo-Flip Vision Board Grid */}
           <div
             ref={gridRef}
@@ -627,7 +638,7 @@ export function BingoView({
                           : isDragOver
                             ? 'ring-4 ring-[#2d63e2] scale-[1.02] cursor-pointer border-[#231942]'
                             : inLine
-                              ? 'bg-[#ffd166] border-[#231942] shadow-[4px_4px_0_#0b0814] cursor-pointer'
+                              ? 'bg-[#ffd166] border-[#231942] shadow-hard-4 cursor-pointer'
                               : isNight
                                 ? 'bg-[#262044] border-[#ffd166]/45 shadow-hard-3 hover:-translate-x-px hover:-translate-y-0.5 hover:shadow-hard-5 cursor-pointer'
                                 : 'bg-[#f8f6f0] border-[#231942] shadow-hard-3 hover:-translate-x-px hover:-translate-y-0.5 hover:shadow-hard-5 cursor-pointer'
@@ -770,7 +781,12 @@ export function BingoView({
                             )}
                           </div>
                         ) : (
-                          <div className="photo-corners relative flex-1 flex flex-col justify-center p-4 sm:p-5 text-center">
+                          <div
+                            className={`photo-corners relative flex-1 flex flex-col justify-center p-4 sm:p-5 text-center ${
+                              // A white sheet under the green tint; butter would turn it olive
+                              inLine ? 'bg-white' : ''
+                            }`}
+                          >
                             <span
                               className={`font-stamp text-[11px] font-semibold absolute top-2.5 inset-x-0 ${
                                 status === 'pending' ? '' : 'invisible'
@@ -1035,17 +1051,16 @@ export function BingoView({
                         </div>
                       </div>
 
-                      <input
-                        type="text"
+                      <GrowingTitle
                         value={tile.label}
-                        onChange={(e) => updateTile(idx, { label: e.target.value }, `label:${tile.id}`)}
+                        onChange={(label) => updateTile(idx, { label }, `label:${tile.id}`)}
                         maxLength={TEXT_LIMITS.goalLabel}
-                        aria-label={`Goal ${idx + 1} title`}
+                        label={`Goal ${idx + 1} title`}
                         placeholder="Goal title…"
-                        className={`w-full shrink-0 rounded border px-2 py-1 text-[13px] font-bold focus:outline-none ${
+                        className={`shrink-0 max-h-[46px] overflow-y-auto no-scrollbar rounded border px-2 py-1 text-[13px] leading-[18px] font-bold ${
                           isNight
-                            ? 'bg-[#1a1530] text-[#faf6ed] border-[#ffd166]/45 focus:border-[#ffd166]'
-                            : 'bg-white/85 text-[#231942] border-[#231942]/40 focus:border-[#231942]'
+                            ? 'bg-[#1a1530] text-[#faf6ed] border-[#ffd166]/45 focus-within:border-[#ffd166]'
+                            : 'bg-white/85 text-[#231942] border-[#231942]/40 focus-within:border-[#231942]'
                         }`}
                       />
 
@@ -1053,9 +1068,9 @@ export function BingoView({
                         value={tile.backNote}
                         onChange={(e) => updateTile(idx, { backNote: e.target.value }, `note:${tile.id}`)}
                         maxLength={TEXT_LIMITS.goalNote}
-                        placeholder="What does this picture mean for 2027?"
+                        placeholder="What does it mean?"
                         aria-label={`Goal ${idx + 1} meaning`}
-                        className={`flex-1 min-h-[42px] w-full resize-none rounded border px-2 py-1.5 text-xs leading-snug focus:outline-none ${
+                        className={`flex-1 min-h-[36px] sm:min-h-[42px] w-full resize-none rounded border px-2 py-1.5 text-xs leading-snug focus:outline-none ${
                           isNight
                             ? 'bg-[#1a1530] text-[#faf6ed] border-[#ffd166]/35 placeholder:text-[#9c92b8] focus:border-[#ffd166]'
                             : 'bg-white/80 text-[#231942] border-[#231942]/30 placeholder:text-[#5a5075] focus:border-[#231942]'
@@ -1064,7 +1079,7 @@ export function BingoView({
 
                       {/* Link to Mind-Map Words */}
                       {words.length > 0 && (
-                        <div className="flex flex-wrap gap-1 shrink-0">
+                        <div className="flex sm:flex-wrap gap-1 shrink-0 max-sm:overflow-x-auto no-scrollbar">
                           {words.map((w) => {
                             const selected = tile.wordIds.includes(w.id);
                             return (
@@ -1074,7 +1089,7 @@ export function BingoView({
                                 onClick={() => toggleWordTag(idx, tile, w.id)}
                                 aria-pressed={selected}
                                 style={selected ? { backgroundColor: w.color } : undefined}
-                                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border border-[#231942] transition-colors ${
+                                className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-[#231942] transition-colors ${
                                   selected ? 'text-[#231942]' : 'bg-white/80 text-[#4a4166]'
                                 }`}
                               >

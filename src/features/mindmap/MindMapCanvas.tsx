@@ -62,8 +62,8 @@ function clampPosition(x: number, y: number): { x: number; y: number } {
 }
 
 function getNodeCenter(node: MindMapNode): { x: number; y: number } {
-  const baseW = node.kind === 'root' ? 270 : node.kind === 'category' ? 164 : 184;
-  const baseH = node.kind === 'root' ? 84 : node.kind === 'category' ? 68 : 76;
+  const baseW = node.kind === 'root' ? 288 : node.kind === 'category' ? 168 : 196;
+  const baseH = node.kind === 'root' ? 122 : node.kind === 'category' ? 88 : 62;
   return {
     x: node.x + (baseW * node.scale) * 0.5,
     y: node.y + (baseH * node.scale) * 0.5,
@@ -324,7 +324,7 @@ export function MindMapCanvas({
               </button>
             ))}
 
-            <div className="inline-flex items-center gap-1 sm:ml-1">
+            <div className="flex max-sm:w-full items-center gap-1.5 sm:ml-1">
               <input
                 type="text"
                 value={customWord}
@@ -338,7 +338,7 @@ export function MindMapCanvas({
                 maxLength={TEXT_LIMITS.mindMapText}
                 placeholder="Your own word"
                 aria-label="Add custom mind-map word"
-                className="w-32 sm:w-40 min-h-[36px] rounded-lg bg-paper border-2 border-line px-2.5 text-[13px] font-medium text-fg field"
+                className="flex-1 min-w-0 sm:flex-none sm:w-40 min-h-[36px] rounded-lg bg-paper border-2 border-line px-2.5 text-[13px] font-medium text-fg field"
               />
               <button
                 type="button"
@@ -590,7 +590,7 @@ export function MindMapCanvas({
                         style={{
                           backgroundColor: node.color,
                           padding: `${Math.round(12 * node.scale)}px ${Math.round(18 * node.scale)}px`,
-                          minWidth: `${Math.round(140 * node.scale)}px`,
+                          minWidth: `${Math.round(168 * node.scale)}px`,
                         }}
                       >
                         <input
@@ -599,6 +599,8 @@ export function MindMapCanvas({
                           onPointerDown={(e) => e.stopPropagation()}
                           onChange={(e) => updateNode(node.id, { text: e.target.value }, `text:${node.id}`)}
                           maxLength={TEXT_LIMITS.mindMapText}
+                          // Width follows the word, so a new note lands beside the card, not over it
+                          size={Math.max(8, node.text.length)}
                           aria-label={`Word node ${node.text}`}
                           className="bg-transparent quiet-input text-center font-editorial font-bold text-[#231942] w-full"
                           style={{ fontSize: `${Math.round(20 * node.scale)}px` }}
@@ -644,17 +646,22 @@ export function MindMapCanvas({
                           padding: `${Math.round(10 * node.scale)}px`,
                         }}
                       >
-                        <textarea
-                          rows={2}
-                          value={node.text}
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onChange={(e) => updateNode(node.id, { text: e.target.value }, `text:${node.id}`)}
-                          placeholder="Thing to keep in mind…"
-                          maxLength={TEXT_LIMITS.mindMapText}
-                          aria-label="Mind map reminder note"
-                          className="w-full resize-none bg-transparent font-medium leading-snug text-[#231942] placeholder:text-[#6f668b] focus:outline-none"
-                          style={{ fontSize: `${Math.round(12 * node.scale)}px` }}
-                        />
+                        <div
+                          className="grow-title font-medium leading-snug text-[#231942]"
+                          data-value={node.text || 'Thing to keep in mind…'}
+                          style={{ fontSize: `${Math.round(14 * node.scale)}px`, minHeight: '2.75em' }}
+                        >
+                          <textarea
+                            rows={2}
+                            value={node.text}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onChange={(e) => updateNode(node.id, { text: e.target.value }, `text:${node.id}`)}
+                            placeholder="Thing to keep in mind…"
+                            maxLength={TEXT_LIMITS.mindMapText}
+                            aria-label="Mind map reminder note"
+                            className="placeholder:text-[#6f668b]"
+                          />
+                        </div>
                       </div>
                     )}
                   </motion.div>

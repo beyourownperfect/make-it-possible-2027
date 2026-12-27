@@ -224,6 +224,9 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-surface', board.surface);
+    // Phone browsers color their own bars to match the edition
+    const chrome = getComputedStyle(document.documentElement).getPropertyValue('--surface-chrome').trim();
+    if (chrome) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', chrome);
   }, [board.surface]);
 
   // Optional Chrome/Edge local .md auto-sync
@@ -898,7 +901,7 @@ export function App() {
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 8 }}
-                className="px-4 py-2 rounded-full bg-[#231942] text-[#ffd166] border-2 border-[#231942] shadow-[3px_3px_0_#f05a3e] text-xs font-bold text-center"
+                className="px-4 py-2 rounded-full bg-[#231942] text-[#ffd166] border-2 border-[#ffd166]/50 shadow-[3px_3px_0_#f05a3e] text-[13px] font-semibold text-center text-balance"
               >
                 {toast}
               </motion.div>

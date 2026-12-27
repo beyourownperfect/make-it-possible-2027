@@ -26,6 +26,7 @@ import { type PosterFormat, getPosterLabel } from '../../domain/poster';
 import { playSaveChime, playShutterClick, playSoftTap } from '../../audio/foley';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { KeepSafePanel } from './KeepSafePanel';
+import { PosterPreview } from './PosterPreview';
 import { YearLogPanel } from './YearLogPanel';
 
 interface ArchiveViewProps {
@@ -259,11 +260,13 @@ export function ArchiveView({
             ))}
           </div>
 
+          <PosterPreview bingo={board.bingo} format={posterFormat} />
+
           <button
             type="button"
             disabled={exportingPoster}
             onClick={() => void handleExportPoster()}
-            className="mt-auto w-full min-h-[46px] rounded-lg bg-coral-deep hover:bg-coral-deeper text-white border-2 border-[#231942] shadow-hard-3 font-bold text-sm inline-flex items-center justify-center gap-2 disabled:opacity-60 transition-colors"
+            className="w-full min-h-[46px] rounded-lg bg-coral-deep hover:bg-coral-deeper text-white border-2 border-[#231942] shadow-hard-3 font-bold text-sm inline-flex items-center justify-center gap-2 disabled:opacity-60 transition-colors"
           >
             <Camera className="w-4 h-4" />
             <span>{exportingPoster ? 'Developing poster…' : `Export ${posterFormat.toUpperCase()} Poster`}</span>
@@ -408,8 +411,9 @@ export function ArchiveView({
       <ConfirmDialog
         open={restoreTarget !== null}
         title="Restore this snapshot?"
-        description="Your live board will switch back to this saved checkpoint. Consider saving a fresh snapshot of your current wall first."
-        confirmLabel="Restore snapshot"
+        description="Your live board will switch back to this saved checkpoint. Consider saving a fresh snapshot of your current board first."
+        confirmLabel="Restore"
+        cancelLabel="Keep current board"
         onConfirm={() => {
           if (restoreTarget) {
             onRestoreSnapshot(restoreTarget);

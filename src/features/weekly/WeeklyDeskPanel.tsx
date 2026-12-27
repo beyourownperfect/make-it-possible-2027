@@ -17,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { GrowingTitle } from '../../components/GrowingTitle';
 import {
   type MindMapNode,
   type WeeklyHabit,
@@ -269,7 +270,7 @@ export function WeeklyDeskPanel({
                       return (
                         <div
                           key={h.id}
-                          className={`rounded-xl border-2 p-3 sm:p-3.5 flex flex-col gap-3 transition-colors md:last:odd:col-span-2 ${
+                          className={`rounded-xl border-2 p-3 sm:p-3.5 flex flex-col justify-between gap-3 transition-colors md:last:odd:col-span-2 ${
                             hitGoal
                               ? isNight
                                 ? 'bg-[#1e3a32] text-[#faf6ed] border-[#73d4a9] shadow-[3px_3px_0_#0b0814]'
@@ -282,20 +283,17 @@ export function WeeklyDeskPanel({
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-col items-start gap-1">
-                                <input
-                                  type="text"
+                                <GrowingTitle
                                   value={h.title}
-                                  onChange={(e) =>
+                                  onChange={(title) =>
                                     onChangeHabits(
-                                      habits.map((x) =>
-                                        x.id === h.id ? { ...x, title: e.target.value } : x,
-                                      ),
+                                      habits.map((x) => (x.id === h.id ? { ...x, title } : x)),
                                       `habit-title:${h.id}`,
                                     )
                                   }
                                   maxLength={TEXT_LIMITS.habitTitle}
-                                  aria-label={`Habit title ${h.title}`}
-                                  className={`quiet-input bg-transparent font-bold text-[15px] min-w-0 w-full ${
+                                  label={`Habit title ${h.title}`}
+                                  className={`quiet-input w-full font-bold text-[15px] leading-snug ${
                                     isNight ? 'text-[#faf6ed]' : 'text-[#231942]'
                                   }`}
                                 />
@@ -314,7 +312,7 @@ export function WeeklyDeskPanel({
                                   isNight ? 'text-[#c8c0dc]' : 'text-[#5a5075]'
                                 }`}
                               >
-                                {doneCount} of {target} this week{hitGoal ? ', goal met ★' : ''}
+                                {doneCount} of {target} this week{hitGoal ? ', goal met\u00a0★' : ''}
                               </div>
                             </div>
 

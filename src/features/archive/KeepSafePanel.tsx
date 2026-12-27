@@ -44,11 +44,14 @@ export function KeepSafePanel({
   };
 
   return (
-    <div className="mt-4 pt-3 border-t border-line-soft space-y-2 text-xs text-fg-muted leading-relaxed">
-      <div className="flex items-start gap-2">
-        <Icon className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+    <div className="mt-5 pt-4 border-t-2 border-line-soft space-y-3 text-[13px] text-fg-muted leading-relaxed">
+      <div className="flex items-start gap-2.5">
+        <Icon
+          className={`w-5 h-5 shrink-0 mt-0.5 ${isProtected ? 'text-[#46a87e]' : 'text-[#f05a3e]'}`}
+          aria-hidden="true"
+        />
         <div>
-          <p className="font-bold text-fg">
+          <p className="font-bold text-sm text-fg">
             {isProtected ? 'Kept on this device' : 'Saved on this device, but not protected yet'}
           </p>
           <p>
@@ -61,18 +64,18 @@ export function KeepSafePanel({
             <button
               type="button"
               onClick={() => void handleAsk()}
-              className="mt-2 min-h-[40px] px-3 rounded-lg bg-well hover:bg-wash text-fg border-2 border-line text-xs font-bold"
+              className="mt-2.5 min-h-[42px] px-4 rounded-lg bg-well hover:bg-wash text-fg border-2 border-line text-[13px] font-bold transition-colors"
             >
               Protect my board
             </button>
           )}
         </div>
       </div>
-      <div className="flex items-center gap-2 font-stamp font-semibold">
-        <HardDrive className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+      <div className="flex items-center gap-2.5 font-stamp text-xs font-medium">
+        <HardDrive className="w-4 h-4 mx-0.5 shrink-0" aria-hidden="true" />
         <span>
           Last backup: {lastBackup ?? 'none yet'}
-          {storage && ` · Using ${storage.usedMB} MB of ${storage.quotaMB} MB`}
+          {storage && ` · ${storage.usedMB} MB used`}
         </span>
       </div>
     </div>

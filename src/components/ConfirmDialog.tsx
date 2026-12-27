@@ -58,10 +58,10 @@ export function ConfirmDialog({
               {title}
             </h2>
             <p id="confirm-description" className="mt-2 text-sm leading-relaxed text-fg-muted">{description}</p>
-            <div className="mt-5 flex items-center justify-end gap-2.5">
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5">
               <button
                 type="button"
-                className="min-h-[44px] px-4 rounded-lg text-sm font-bold text-fg bg-well border-2 border-line hover:bg-wash transition-colors"
+                className="min-h-[44px] px-3 sm:px-4 whitespace-nowrap rounded-lg text-sm font-bold text-fg bg-well border-2 border-line hover:bg-wash transition-colors"
                 onClick={() => {
                   playSoftTap();
                   onCancel();
@@ -71,7 +71,7 @@ export function ConfirmDialog({
               </button>
               <button
                 type="button"
-                className={`min-h-[44px] px-4 rounded-lg text-sm font-bold text-white border-2 border-line shadow-hard-2 transition-colors ${
+                className={`min-h-[44px] px-3 sm:px-4 whitespace-nowrap rounded-lg text-sm font-bold text-white border-2 border-line shadow-hard-2 transition-colors ${
                   destructive
                     ? 'bg-coral-deep hover:bg-coral-deeper'
                     : 'bg-[#2d63e2] hover:bg-[#214ec0]'

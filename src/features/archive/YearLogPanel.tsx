@@ -106,13 +106,13 @@ export function YearLogPanel({
           {board.bingo.tiles.length} goals
         </span>
         <span className="px-2.5 py-1 rounded-full bg-[#ebf6ef] text-[#231942] border border-[#231942]">
-          {wordCount} words
+          {wordCount} {wordCount === 1 ? 'word' : 'words'}
         </span>
         <span className="px-2.5 py-1 rounded-full bg-[#fff6d9] text-[#231942] border border-[#231942]">
-          {noteCount} notes
+          {noteCount} {noteCount === 1 ? 'note' : 'notes'}
         </span>
         <span className="px-2.5 py-1 rounded-full bg-[#d7ecfa] text-[#231942] border border-[#231942]">
-          {journalCount} reflections
+          {journalCount} {journalCount === 1 ? 'reflection' : 'reflections'}
         </span>
         <span className="px-2.5 py-1 rounded-full bg-[#fce0eb] text-[#231942] border border-[#231942]">
           {events.length} logged changes
@@ -177,7 +177,7 @@ export function YearLogPanel({
               playSoftTap();
               setConfirmClear(true);
             }}
-            className="min-h-[42px] px-3 rounded-lg bg-well hover:bg-wash text-danger border-2 border-line text-xs font-bold inline-flex items-center gap-1 sm:ml-auto"
+            className="min-h-[42px] px-3 rounded-lg bg-well hover:bg-wash text-danger border-2 border-line text-xs font-bold inline-flex items-center gap-1 lg:ml-auto"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Clear history</span>
