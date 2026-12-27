@@ -1,39 +1,104 @@
 // String lights draped edge to edge across Vision Board, Weekly, and Arrival.
 // The garland is drawn at its real pixel width, so bulbs keep their size and
 // phones simply get fewer of them. Bulbs come on one after another.
+// Interactive ones can be tapped, or strummed by sliding across them. That is a bonus for
+// pointers: the light switch in the top bar does the same job for keyboards and screen readers.
 
-import { memo, useEffect, useId, useRef, useState } from 'react';
+import { type PointerEvent, memo, useEffect, useId, useRef, useState } from 'react';
+import { playBulbNote } from '../../audio/foley';
 
 const BULB_COLORS = ['#ffd166', '#f05a3e', '#55a6e0', '#46a87e', '#f5b8d0'];
 const HEIGHT = 66;
 const SAG = 26;
+const NONE: ReadonlySet<number> = new Set();
 
 interface StringLightsProps {
   on: boolean;
   isNight: boolean;
+  interactive?: boolean;
+  /** Bulb size. The arrival curtain uses bigger ones. */
+  scale?: number;
+  /** How long the bulbs take to come on from left to right. */
+  waveMs?: number;
+  /** Someone lit every bulb by hand. */
+  onAllLit?: () => void;
+}
+
+function swing(bulb: Element, degrees: number): void {
+  if (typeof bulb.animate !== 'function') return;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  bulb.animate(
+    [0, degrees, -degrees * 0.65, degrees * 0.35, -degrees * 0.15, 0].map((d) => ({
+      transform: `rotate(${d}deg)`,
+    })),
+    { duration: 900, easing: 'ease-in-out' },
+  );
 }
 
 // Memoized: the lights would otherwise re-render on every key press and drag
-export const StringLights = memo(function StringLights({ on, isNight }: StringLightsProps) {
+export const StringLights = memo(function StringLights({
+  on,
+  isNight,
+  interactive = false,
+  scale = 1,
+  waveMs = 420,
+  onAllLit,
+}: StringLightsProps) {
   const ref = useRef<SVGSVGElement | null>(null);
   const uid = useId().replace(/\W/g, '');
   const [width, setWidth] = useState(1000);
+  // Bulbs switched by hand, against the main switch. Using the main switch forgets them.
+  const [touched, setTouched] = useState({ on, bulbs: NONE });
+  const flipped = touched.on === on ? touched.bulbs : NONE;
+  // While sliding, every bulb passed gets the state the first one got
+  const strumRef = useRef<{ lit: boolean; last: number } | null>(null);
 
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => {
       // clientWidth ignores the mind map's zoom transform
-      if (el.clientWidth > 0) setWidth(el.clientWidth);
+      if (el.clientWidth > 0) setWidth(el.clientWidth / scale);
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [scale]);
 
   const swags = Math.max(1, Math.round(width / 330));
   const swagW = width / swags;
   const perSwag = Math.max(4, Math.round(swagW / 58));
   const count = swags * perSwag;
+
+  const allLitByHand = !on && flipped.size >= count;
+  useEffect(() => {
+    if (allLitByHand) onAllLit?.();
+  }, [allLitByHand, onAllLit]);
+
+  const setBulb = (el: Element, lit: boolean) => {
+    const i = Number(el.getAttribute('data-bulb'));
+    if (strumRef.current) strumRef.current.last = i;
+    const x = (i + 0.5) / count;
+    swing(el, x < 0.5 ? 16 : -16);
+    if (lit === (on !== flipped.has(i))) return;
+    playBulbNote(i, lit, x);
+    setTouched((prev) => {
+      const next = new Set(prev.on === on ? prev.bulbs : NONE);
+      if (lit === on) next.delete(i);
+      else next.add(i);
+      return { on, bulbs: next };
+    });
+  };
+
+  const bulbAt = (e: PointerEvent): Element | null => {
+    // A finger keeps reporting the bulb it started on, so look up what is under it now
+    const el = document.elementFromPoint?.(e.clientX, e.clientY) ?? (e.target as Element);
+    const bulb = el.closest('[data-bulb]');
+    return bulb && ref.current?.contains(bulb) ? bulb : null;
+  };
+
+  const stopStrum = () => {
+    strumRef.current = null;
+  };
 
   const bulbs = Array.from({ length: count }, (_, i) => {
     const t = (i + 0.5) / perSwag;
@@ -57,8 +122,35 @@ export const StringLights = memo(function StringLights({ on, isNight }: StringLi
       ref={ref}
       viewBox={`0 0 ${width} ${HEIGHT}`}
       preserveAspectRatio="none"
-      className="pointer-events-none w-full h-[66px] block overflow-visible"
+      style={{ height: HEIGHT * scale }}
+      className={`w-full block overflow-visible ${
+        interactive ? 'select-none touch-pan-y' : 'pointer-events-none'
+      }`}
       aria-hidden="true"
+      onPointerDown={
+        interactive
+          ? (e) => {
+              const bulb = bulbAt(e);
+              if (!bulb) return;
+              const lit = on === flipped.has(Number(bulb.getAttribute('data-bulb')));
+              strumRef.current = { lit, last: -1 };
+              setBulb(bulb, lit);
+            }
+          : undefined
+      }
+      onPointerMove={
+        interactive
+          ? (e) => {
+              const strum = strumRef.current;
+              if (!strum) return;
+              if (e.buttons === 0) return stopStrum();
+              const bulb = bulbAt(e);
+              if (bulb && Number(bulb.getAttribute('data-bulb')) !== strum.last) setBulb(bulb, strum.lit);
+            }
+          : undefined
+      }
+      onPointerUp={interactive ? stopStrum : undefined}
+      onPointerCancel={interactive ? stopStrum : undefined}
     >
       <defs>
         {BULB_COLORS.map((c, i) => (
@@ -81,34 +173,49 @@ export const StringLights = memo(function StringLights({ on, isNight }: StringLi
 
       {bulbs.map((b) => {
         const color = BULB_COLORS[b.colorIdx] ?? '#ffd166';
-        const delay = `${Math.round((b.i / count) * 420)}ms`;
+        const lit = on !== flipped.has(b.i);
+        // A bulb switched by hand answers at once
+        const delay = lit === on ? `${Math.round((b.i / count) * waveMs)}ms` : '0ms';
         return (
           <g key={b.i} transform={`translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})`}>
-            {on && (
-              <g className="bulb-on" style={{ animationDelay: delay }}>
-                <circle
-                  cy={13}
-                  r={isNight ? 27 : 22}
-                  fill={`url(#${uid}-glow-${b.colorIdx})`}
-                  className="bulb-breathe"
-                  style={{ animationDelay: `${-(b.i % 7) * 0.6}s` }}
-                />
-              </g>
-            )}
-            <rect x={-3.5} y={-2} width={7} height={8} rx={1.5} fill={isNight ? '#e8dff5' : '#231942'} />
-            <circle
-              cy={13}
-              r={7.5}
-              fill={isNight ? '#342d52' : '#e6e1d6'}
-              stroke={isNight ? '#130f22' : '#231942'}
-              strokeWidth={2}
-            />
-            {on && (
-              <g className="bulb-on" style={{ animationDelay: delay }}>
-                <circle cy={13} r={6.5} fill={color} />
-                <circle cx={-2.2} cy={10.6} r={2} fill="#ffffff" opacity={0.9} />
-              </g>
-            )}
+            <g
+              data-bulb={interactive ? b.i : undefined}
+              className={interactive ? 'cursor-pointer' : undefined}
+              onPointerEnter={
+                interactive
+                  ? (e) => {
+                      if (e.pointerType === 'mouse' && e.buttons === 0) swing(e.currentTarget, 7);
+                    }
+                  : undefined
+              }
+            >
+              {interactive && <circle cy={11} r={22} fill="transparent" />}
+              {lit && (
+                <g className="bulb-on pointer-events-none" style={{ animationDelay: delay }}>
+                  <circle
+                    cy={13}
+                    r={isNight ? 27 : 22}
+                    fill={`url(#${uid}-glow-${b.colorIdx})`}
+                    className="bulb-breathe"
+                    style={{ animationDelay: `${-(b.i % 7) * 0.6}s` }}
+                  />
+                </g>
+              )}
+              <rect x={-3.5} y={-2} width={7} height={8} rx={1.5} fill={isNight ? '#e8dff5' : '#231942'} />
+              <circle
+                cy={13}
+                r={7.5}
+                fill={isNight ? '#342d52' : '#e6e1d6'}
+                stroke={isNight ? '#130f22' : '#231942'}
+                strokeWidth={2}
+              />
+              {lit && (
+                <g className="bulb-on" style={{ animationDelay: delay }}>
+                  <circle cy={13} r={6.5} fill={color} />
+                  <circle cx={-2.2} cy={10.6} r={2} fill="#ffffff" opacity={0.9} />
+                </g>
+              )}
+            </g>
           </g>
         );
       })}

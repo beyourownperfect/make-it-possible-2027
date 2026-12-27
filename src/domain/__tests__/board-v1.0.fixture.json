@@ -1,0 +1,418 @@
+{
+ "schemaVersion": 1,
+ "title": "Make it POSSIBLE!",
+ "year": 2027,
+ "surface": "butter",
+ "showZones": true,
+ "zones": [
+  {
+   "id": "zone_craft",
+   "label": "01 / Make",
+   "x": 52,
+   "y": 54,
+   "width": 470,
+   "height": 430,
+   "accent": "#2d63e2"
+  },
+  {
+   "id": "zone_travel",
+   "label": "02 / Go",
+   "x": 1068,
+   "y": 54,
+   "width": 480,
+   "height": 430,
+   "accent": "#f05a3e"
+  },
+  {
+   "id": "zone_home",
+   "label": "03 / Rest",
+   "x": 52,
+   "y": 520,
+   "width": 470,
+   "height": 458,
+   "accent": "#46a87e"
+  },
+  {
+   "id": "zone_people",
+   "label": "04 / People",
+   "x": 1068,
+   "y": 520,
+   "width": 480,
+   "height": 458,
+   "accent": "#ffd166"
+  }
+ ],
+ "items": [
+  {
+   "id": "item_word_2027",
+   "kind": "word",
+   "x": 615,
+   "y": 345,
+   "width": 370,
+   "rotation": -0.6,
+   "zIndex": 10,
+   "fastener": "pin-cobalt",
+   "word": "POSSIBLE.",
+   "subtitle": "Bold year. Calm pace. Less filler.",
+   "sealColor": "crimson"
+  },
+  {
+   "id": "item_pol_morning",
+   "kind": "polaroid",
+   "x": 112,
+   "y": 122,
+   "width": 226,
+   "rotation": -2.8,
+   "zIndex": 4,
+   "fastener": "tape-gold",
+   "mediaId": "img_wall",
+   "caption": "Slow mornings & making",
+   "backNote": "Drop a photo here (or paste with Ctrl/Cmd+V). Click flip ↻ to write your 2027 note or sketch on the back.",
+   "dateLabel": "JAN 2027",
+   "tags": [
+    "make",
+    "ritual"
+   ],
+   "frame": "polaroid",
+   "backDoodles": []
+  },
+  {
+   "id": "item_pol_travel",
+   "kind": "polaroid",
+   "x": 1140,
+   "y": 122,
+   "width": 228,
+   "rotation": 2.6,
+   "zIndex": 5,
+   "fastener": "pin-crimson",
+   "mediaId": null,
+   "caption": "Somewhere bright & new",
+   "backNote": "Where do you want to wake up in 2027? Drop a photo of the light, mountains, ocean, or café you picture.",
+   "dateLabel": "SUMMER 27",
+   "tags": [
+    "go"
+   ],
+   "frame": "stamp",
+   "backDoodles": []
+  },
+  {
+   "id": "item_quote_1",
+   "kind": "quote",
+   "x": 612,
+   "y": 92,
+   "width": 342,
+   "rotation": 1,
+   "zIndex": 3,
+   "fastener": "tape-sage",
+   "text": "How we spend our days is, of course, how we spend our lives.",
+   "source": "Annie Dillard",
+   "url": ""
+  },
+  {
+   "id": "item_ticket_1",
+   "kind": "ticket",
+   "x": 1110,
+   "y": 590,
+   "width": 282,
+   "rotation": -2,
+   "zIndex": 6,
+   "fastener": "paperclip",
+   "title": "First Big Creative Trip",
+   "subtitle": "Window seat · One sketchbook",
+   "stubCode": "2027-A1",
+   "dateLabel": "AUTUMN 27",
+   "tint": "cobalt"
+  },
+  {
+   "id": "item_pocket_1",
+   "kind": "pocket",
+   "x": 108,
+   "y": 592,
+   "width": 274,
+   "rotation": 1.4,
+   "zIndex": 7,
+   "fastener": "pin-pine",
+   "label": "Pocket of Good Ideas",
+   "slips": [
+    {
+     "id": "slip_1",
+     "text": "Ship one playful thing every month.",
+     "tone": "ivory"
+    },
+    {
+     "id": "slip_2",
+     "text": "Sunlight across the desk before 9 AM.",
+     "tone": "parchment"
+    },
+    {
+     "id": "slip_3",
+     "text": "Protect slow Sunday mornings.",
+     "tone": "sage"
+    }
+   ]
+  },
+  {
+   "id": "item_swatch_1",
+   "kind": "swatch",
+   "x": 615,
+   "y": 668,
+   "width": 314,
+   "rotation": -0.9,
+   "zIndex": 2,
+   "fastener": "pin-cream",
+   "title": "2027 Issue Palette",
+   "colors": [
+    "#231942",
+    "#f05a3e",
+    "#2d63e2",
+    "#ffd166",
+    "#46a87e"
+   ]
+  },
+  {
+   "id": "item_ritual_1",
+   "kind": "ritual",
+   "x": 1152,
+   "y": 775,
+   "width": 256,
+   "rotation": 1.8,
+   "zIndex": 6,
+   "fastener": "tape-rose",
+   "title": "Morning Tea & Page",
+   "cue": "10 quiet minutes before screens",
+   "dots": [
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  }
+ ],
+ "twines": [
+  {
+   "id": "twine_1",
+   "fromId": "item_word_2027",
+   "toId": "item_pol_morning",
+   "color": "gold"
+  },
+  {
+   "id": "twine_2",
+   "fromId": "item_word_2027",
+   "toId": "item_pol_travel",
+   "color": "crimson"
+  },
+  {
+   "id": "twine_3",
+   "fromId": "item_word_2027",
+   "toId": "item_ticket_1",
+   "color": "pine"
+  }
+ ],
+ "doodles": [],
+ "bingo": {
+  "size": 3,
+  "title": "2027 Bingo Card",
+  "tiles": [
+   {
+    "id": "bingo_3_0",
+    "label": "Make and Publish 1 Own Song",
+    "mediaId": null,
+    "mediaPosX": 50,
+    "mediaPosY": 50,
+    "mediaZoom": 1,
+    "backNote": "",
+    "wordIds": [],
+    "completionJournal": null,
+    "stamped": false,
+    "stampedAt": null,
+    "stampRotation": -7,
+    "stampStyle": "wax",
+    "isFree": false
+   },
+   {
+    "id": "bingo_3_1",
+    "label": "Take a slow weekend trip",
+    "mediaId": null,
+    "mediaPosX": 50,
+    "mediaPosY": 50,
+    "mediaZoom": 1,
+    "backNote": "",
+    "wordIds": [],
+    "completionJournal": null,
+    "stamped": false,
+    "stampedAt": null,
+    "stampRotation": 0,
+    "stampStyle": "ink",
+    "isFree": false
+   },
+   {
+    "id": "bingo_3_2",
+    "label": "Try pottery or printmaking",
+    "mediaId": null,
+    "mediaPosX": 50,
+    "mediaPosY": 50,
+    "mediaZoom": 1,
+    "backNote": "",
+    "wordIds": [],
+    "completionJournal": null,
+    "stamped": false,
+    "stampedAt": null,
+    "stampRotation": 7,
+    "stampStyle": "ink",
+    "isFree": false
+   },
+   {
+    "id": "bingo_3_3",
+    "label": "Host a cozy dinner night",
+    "mediaId": null,
+    "mediaPosX": 50,
+    "mediaPosY": 50,
+    "mediaZoom": 1,
+    "backNote": "",
+    "wordIds": [],
+    "completionJournal": null,
+    "stamped": false,
+    "stampedAt": null,
+    "stampRotation": -1,
+    "stampStyle": "wax",
+    "isFree": false
+   },
+   {
+    "id": "bingo_3_4",
+    "label": "2027 Anchor Goal",
+    "mediaId": null,
+    "mediaPosX": 50,
+    "mediaPosY": 50,
+    "mediaZoom": 1,
+    "backNote": "",
+    "wordIds": [],
+    "completionJournal": null,
+    "stamped": false,
+    "stampedAt": null,
+    "stampRotation": 6,
+    "stampStyle": "ink",
+    "isFree": false
+   },
+   {
+    "id": "bingo_3_5",
+    "label": "Walk somewhere new monthly",
+    "mediaId": null,
+    "mediaPosX": 50,
+    "mediaPosY": 50,
+    "mediaZoom": 1,
+    "backNote": "",
+    "wordIds": [],
+    "completionJournal": null,
+    "stamped": false,
+    "stampedAt": null,
+    "stampRotation": -2,
+    "stampStyle": "ink",
+    "isFree": false
+   },
+   {
+    "id": "bingo_3_6",
+    "label": "Cook 10 recipes from scratch",
+    "mediaId": null,
+    "mediaPosX": 50,
+    "mediaPosY": 50,
+    "mediaZoom": 1,
+    "backNote": "",
+    "wordIds": [],
+    "completionJournal": null,
+    "stamped": false,
+    "stampedAt": null,
+    "stampRotation": 5,
+    "stampStyle": "wax",
+    "isFree": false
+   },
+   {
+    "id": "bingo_3_7",
+    "label": "Write a handwritten letter",
+    "mediaId": null,
+    "mediaPosX": 50,
+    "mediaPosY": 50,
+    "mediaZoom": 1,
+    "backNote": "",
+    "wordIds": [],
+    "completionJournal": null,
+    "stamped": false,
+    "stampedAt": null,
+    "stampRotation": -3,
+    "stampStyle": "ink",
+    "isFree": false
+   },
+   {
+    "id": "bingo_3_8",
+    "label": "Learn a song or craft skill",
+    "mediaId": null,
+    "mediaPosX": 50,
+    "mediaPosY": 50,
+    "mediaZoom": 1,
+    "backNote": "",
+    "wordIds": [],
+    "completionJournal": null,
+    "stamped": false,
+    "stampedAt": null,
+    "stampRotation": 4,
+    "stampStyle": "ink",
+    "isFree": false
+   }
+  ],
+  "parkedTiles": []
+ },
+ "mindMap": {
+  "nodes": [
+   {
+    "id": "mm_root",
+    "kind": "root",
+    "text": "Vision Board 2027",
+    "x": 660,
+    "y": 380,
+    "scale": 1.15,
+    "color": "#231942",
+    "parentId": null
+   }
+  ],
+  "edges": []
+ },
+ "weeklyHabits": [
+  {
+   "id": "habit_tea",
+   "title": "Slow morning start",
+   "cue": "10 quiet min before phone",
+   "wordId": null,
+   "targetPerWeek": 5,
+   "weeks": {}
+  },
+  {
+   "id": "habit_move",
+   "title": "Move outside",
+   "cue": "Walk, stretch, or run",
+   "wordId": null,
+   "targetPerWeek": 4,
+   "weeks": {}
+  },
+  {
+   "id": "habit_make",
+   "title": "Make one small thing",
+   "cue": "Write, sketch, code, or cook",
+   "wordId": null,
+   "targetPerWeek": 3,
+   "weeks": {}
+  }
+ ],
+ "weeklyReflections": {},
+ "timeCapsule": {
+  "body": "",
+  "signedAs": "",
+  "sealed": false,
+  "sealedAt": null,
+  "unlockDate": "2027-12-31",
+  "sealColor": "crimson",
+  "earlyBroken": false
+ },
+ "updatedAt": "2026-12-27T10:00:00.000Z"
+}

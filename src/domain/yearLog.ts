@@ -11,7 +11,7 @@ import {
   TEXT_LIMITS,
   makeId,
 } from './board';
-import { countMissedTiles, countStampedTiles, getTileStatus } from './bingo';
+import { countMissedTiles, countStampedTiles, getTileStatus, goalName, isBlankTile } from './bingo';
 
 // Room for a full year of daily check-ins.
 export const MAX_LOG_EVENTS = 3000;
@@ -70,7 +70,7 @@ export function generateYearLogMarkdown(board: BoardState, events: ActivityEvent
 
   const doneCount = countStampedTiles(board.bingo.tiles);
   const missedCount = countMissedTiles(board.bingo.tiles);
-  const openCount = board.bingo.tiles.length - doneCount - missedCount;
+  const openCount = board.bingo.tiles.filter((t) => !isBlankTile(t)).length - doneCount - missedCount;
   const journalCount = board.bingo.tiles.filter((t) => Boolean(t.completionJournal?.entry.trim())).length;
 
   lines.push(`# ${board.title} — ${board.year} Year Log`);
@@ -95,7 +95,7 @@ export function generateYearLogMarkdown(board: BoardState, events: ActivityEvent
         w.scale >= 1.35 ? 'High priority (enlarged)' : w.scale <= 0.85 ? 'Light focus' : 'Balanced';
       lines.push(`- **${w.text}** *(size ${w.scale.toFixed(2)}× · ${emphasis} · ${linkedGoals.length} linked goal${linkedGoals.length === 1 ? '' : 's'})*`);
       if (linkedGoals.length > 0) {
-        lines.push(`  - Goals: ${linkedGoals.map((g) => `"${g.label}" (${getTileStatus(g)})`).join(', ')}`);
+        lines.push(`  - Goals: ${linkedGoals.map((g) => `"${goalName(g)}" (${getTileStatus(g)})`).join(', ')}`);
       }
       if (attachedNotes.length > 0) {
         lines.push('  - Things to keep in mind:');
@@ -117,7 +117,9 @@ export function generateYearLogMarkdown(board: BoardState, events: ActivityEvent
   // 2. Vision Board Goals
   lines.push(`## 2. Vision Board Goals (${board.bingo.title} · ${board.bingo.size}×${board.bingo.size})`);
   lines.push('');
+  if (board.bingo.tiles.every(isBlankTile)) lines.push('- *(No goals written yet.)*', '');
   board.bingo.tiles.forEach((tile, idx) => {
+    if (isBlankTile(tile)) return;
     const status = getTileStatus(tile);
     const badge = status === 'done' ? '[x] DONE' : status === 'missed' ? '[-] DID NOT DO' : '[ ] OPEN';
     const tags = tile.wordIds
@@ -126,7 +128,7 @@ export function generateYearLogMarkdown(board: BoardState, events: ActivityEvent
       .map((t) => `#${t}`);
     const tagStr = tags.length ? ` · ${tags.join(' ')}` : '';
     const photoStr = tile.mediaId ? ' · 📷 Photo attached' : '';
-    lines.push(`### ${idx + 1}. ${badge} — ${tile.label}${tagStr}${photoStr}`);
+    lines.push(`### ${idx + 1}. ${badge} — ${goalName(tile)}${tagStr}${photoStr}`);
     if (tile.backNote.trim()) {
       lines.push(`- **Meaning / Why:** ${tile.backNote.trim().replace(/\n+/g, ' ')}`);
     }
@@ -195,7 +197,7 @@ export function generateYearLogMarkdown(board: BoardState, events: ActivityEvent
     for (const tile of board.bingo.tiles) {
       for (const wid of tile.wordIds) {
         const w = wordById.get(wid);
-        if (w) lines.push(`- \`#${w.text}\` ↔ Goal: "${tile.label}"`);
+        if (w) lines.push(`- \`#${w.text}\` ↔ Goal: "${goalName(tile)}"`);
       }
     }
   }

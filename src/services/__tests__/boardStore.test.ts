@@ -68,9 +68,10 @@ describe('boardStore', () => {
     board.bingo.parkedTiles = [{ ...board.bingo.tiles[1]!, mediaId: 'parked' }];
     const old = createStarterBoard();
     old.bingo.tiles[3]!.mediaId = 'in-snapshot';
+    old.items = [{ kind: 'polaroid', mediaId: 'on-old-wall' }, { kind: 'quote' }, null];
     const ids = collectMediaIds(board, [
       { id: 's', label: 's', season: 'Winter', createdAt: '', itemCount: 0, stampedBingoCount: 0, board: old },
     ]);
-    expect([...ids].sort()).toEqual(['in-snapshot', 'on-board', 'parked']);
+    expect([...ids].sort()).toEqual(['in-snapshot', 'on-board', 'on-old-wall', 'parked']);
   });
 });

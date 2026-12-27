@@ -16,11 +16,14 @@ type Container = Record<string | number, unknown>;
 
 const MAX_PASSES = 40;
 
+/** Earlier color editions. Only light and dark are left. */
 const LEGACY_SURFACE_MAP: Record<string, string> = {
   emerald: 'newsprint',
-  cork: 'butter',
-  linen: 'riso-mint',
+  cork: 'newsprint',
+  linen: 'newsprint',
   midnight: 'night',
+  butter: 'newsprint',
+  'riso-mint': 'newsprint',
 };
 
 function isContainer(value: unknown): value is Container {

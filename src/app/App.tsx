@@ -7,8 +7,9 @@ import {
   Layers,
   Lightbulb,
   Mail,
-  Palette,
+  Moon,
   Redo2,
+  Sun,
   Undo2,
 } from 'lucide-react';
 import {
@@ -19,11 +20,10 @@ import {
   type BoardSnapshot,
   type BoardState,
   type MindMapState,
-  type SurfaceId,
-  SURFACE_OPTIONS,
   createStarterBoard,
   makeId,
 } from '../domain/board';
+import { goalName, isBlankTile } from '../domain/bingo';
 import { type EditOptions, createHistory, historyReducer } from '../domain/history';
 import { appendActivityEvent, generateYearLogMarkdown } from '../domain/yearLog';
 import {
@@ -49,6 +49,7 @@ import { attachAudioUnlock } from '../audio/audioEngine';
 import { syncAmbience } from '../audio/ambience';
 import {
   playLightSwitch,
+  playLightsWave,
   playPaperSettle,
   playPinPopIn,
   playPinPullOut,
@@ -75,10 +76,37 @@ import { useTabSync } from './useTabSync';
 
 type ViewTab = 'bingo' | 'wall' | 'archive';
 
+const WELCOMED_KEY = 'mip2027:welcomed';
+
+function wasWelcomed(): boolean {
+  try {
+    return sessionStorage.getItem(WELCOMED_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 // The curtain's props freeze once it starts leaving, so its bulbs light on exit instead
-function ArrivalLights() {
+function ArrivalLights({ onAllLit }: { onAllLit: () => void }) {
   const isPresent = useIsPresent();
-  return <StringLights on={!isPresent} isNight />;
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        className={`arrival-glow pointer-events-none absolute inset-0 ${isPresent ? '' : 'is-lit'}`}
+      />
+      <div className="absolute top-0 inset-x-0">
+        <StringLights
+          on={!isPresent}
+          isNight
+          interactive={isPresent}
+          scale={1.5}
+          waveMs={800}
+          onAllLit={onAllLit}
+        />
+      </div>
+    </>
+  );
 }
 
 export function App() {
@@ -94,18 +122,17 @@ export function App() {
   const [view, setView] = useState<ViewTab>('bingo');
   const [activeWordFilter, setActiveWordFilter] = useState<string | null>(null);
   const [journalTile, setJournalTile] = useState<BingoTile | null>(null);
-  const [showSurfaceMenu, setShowSurfaceMenu] = useState(false);
   const [showCapsule, setShowCapsule] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
-  const [lightsOn, setLightsOn] = useState(false);
-  const [arrivalDismissed, setArrivalDismissed] = useState(false);
+  // Every new visit opens on the welcome curtain. Reloading the page does not repeat it.
+  const [arrivalDismissed, setArrivalDismissed] = useState(wasWelcomed);
+  const [lightsOn, setLightsOn] = useState(arrivalDismissed);
   const [toast, setToast] = useState<string | null>(null);
   const [mdHandle, setMdHandle] = useState<LocalMarkdownHandle | null>(null);
   const [syncStatus, setSyncStatus] = useState<'idle' | 'synced' | 'needs-permission'>('idle');
 
   const mdSyncTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
-  const lastLightSurfaceRef = useRef<SurfaceId>('newsprint');
 
   const notify = useCallback((msg: string, durationMs = 2600) => {
     setToast(msg);
@@ -324,7 +351,7 @@ export function App() {
   );
 
   const goalLabel = (tileId: string) =>
-    board.bingo.tiles.find((t) => t.id === tileId)?.label ?? 'goal';
+    goalName(board.bingo.tiles.find((t) => t.id === tileId));
 
   const handleUploadTilePhoto = async (tileId: string, file: File) => {
     const label = goalLabel(tileId);
@@ -425,21 +452,20 @@ export function App() {
   const handleBingoChange = (bingo: BingoCard, coalesceKey?: string) => {
     if (bingo.size !== board.bingo.size) {
       logEvent('vision-board', `Resized Vision Board to ${bingo.size}×${bingo.size}`);
-      const tucked = bingo.parkedTiles.length - board.bingo.parkedTiles.length;
+      const written = (card: BingoCard) => card.parkedTiles.filter((t) => !isBlankTile(t)).length;
+      const tucked = written(bingo) - written(board.bingo);
       if (tucked > 0) {
-        notify(`${tucked} goals tucked away. A bigger grid brings them back.`, 5000);
+        notify(`${tucked} ${tucked === 1 ? 'goal' : 'goals'} tucked away. A bigger grid brings them back.`, 5000);
       }
     }
     editBoard((prev) => ({ ...prev, bingo }), { undoable: true, coalesceKey });
   };
 
-  const handleSelectSurface = (surface: SurfaceId) => {
+  const isNight = board.surface === 'night';
+  const handleToggleDarkMode = () => {
     playSurfaceSwitch();
-    if (surface !== 'night') lastLightSurfaceRef.current = surface;
-    else if (board.surface !== 'night') lastLightSurfaceRef.current = board.surface;
-    editBoard((prev) => ({ ...prev, surface }));
-    logEvent('system', `Switched board edition to ${surface}`, 'surface');
-    setShowSurfaceMenu(false);
+    editBoard((prev) => ({ ...prev, surface: prev.surface === 'night' ? 'newsprint' : 'night' }));
+    logEvent('system', `Switched to ${isNight ? 'light' : 'dark'} mode`, 'surface');
   };
 
   const handleSaveSnapshot = (snap: BoardSnapshot) => {
@@ -488,13 +514,19 @@ export function App() {
     notify('Cleared chronological activity log (live snapshot kept).');
   };
 
-  const arrivalRef = useDialog<HTMLDivElement>({ open: !arrivalDismissed });
-  const surfaceMenuRef = useDialog<HTMLDivElement>({
-    open: showSurfaceMenu,
-    onClose: () => setShowSurfaceMenu(false),
-    trapFocus: false,
-  });
+  const turnLightsOn = useCallback(() => {
+    setLightsOn(true);
+    setArrivalDismissed(true);
+    playLightSwitch(true);
+    playLightsWave();
+    try {
+      sessionStorage.setItem(WELCOMED_KEY, '1');
+    } catch {
+      // It will simply greet again
+    }
+  }, []);
 
+  const arrivalRef = useDialog<HTMLDivElement>({ open: !arrivalDismissed });
   return (
     <MotionConfig reducedMotion="user">
       <div
@@ -569,60 +601,16 @@ export function App() {
 
           {/* Right Studio Tools */}
           <div className="flex items-center gap-1 order-2 sm:order-3">
-            {/* Edition switcher */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  playSoftTap();
-                  setShowSurfaceMenu((v) => !v);
-                }}
-                aria-label="Switch board surface"
-                aria-expanded={showSurfaceMenu}
-                title="Switch board edition"
-                className="tool-btn min-w-[40px] min-h-[40px] rounded-lg inline-flex items-center justify-center"
-                style={{ background: 'var(--surface-pill-bg)' }}
-              >
-                <Palette className="w-4 h-4" />
-              </button>
-
-              <AnimatePresence>
-                {showSurfaceMenu && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setShowSurfaceMenu(false)} />
-                    <motion.div
-                      ref={surfaceMenuRef}
-                      initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 6, scale: 0.96 }}
-                      transition={{ duration: 0.16 }}
-                      className="fixed inset-x-3 top-14 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 z-50 sm:w-60 rounded-xl bg-paper text-fg border-2 border-line shadow-hard-5 p-2 space-y-1"
-                    >
-                      {SURFACE_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => handleSelectSurface(opt.id)}
-                          aria-pressed={board.surface === opt.id}
-                          className={`w-full min-h-[44px] px-2.5 rounded-lg flex items-center gap-2.5 text-left transition-colors ${
-                            board.surface === opt.id ? 'bg-[#ffd166] text-[#231942]' : 'hover:bg-wash'
-                          }`}
-                        >
-                          <span
-                            className="w-7 h-7 rounded-md border-2 border-line shrink-0"
-                            style={{ backgroundColor: opt.swatch }}
-                          />
-                          <div>
-                            <div className="text-sm font-bold leading-tight">{opt.label}</div>
-                            <div className="text-[11px] opacity-80">{opt.subtitle}</div>
-                          </div>
-                        </button>
-                      ))}
-                    </motion.div>
-                  </>
-                )}
-              </AnimatePresence>
-            </div>
+            {/* Light and dark, on every page */}
+            <button
+              type="button"
+              onClick={handleToggleDarkMode}
+              aria-label={isNight ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={isNight ? 'Light mode' : 'Dark mode'}
+              className="tool-btn min-w-[40px] min-h-[40px] rounded-lg inline-flex items-center justify-center"
+            >
+              {isNight ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
 
             <button
               type="button"
@@ -726,13 +714,11 @@ export function App() {
               onWordFilterChange={setActiveWordFilter}
               mediaUrls={mediaUrls}
               lightsOn={lightsOn}
-              isNight={board.surface === 'night'}
-              onToggleDarkMode={() =>
-                handleSelectSurface(board.surface === 'night' ? lastLightSurfaceRef.current : 'night')
-              }
+              isNight={isNight}
+              year={board.year}
               onChange={handleBingoChange}
               onGoalMarkedDone={(tile) => {
-                logEvent('vision-board', `Marked goal DONE: "${tile.label}"`);
+                logEvent('vision-board', `Marked goal DONE: "${goalName(tile)}"`);
                 setJournalTile(tile);
               }}
               onEditJournal={(tile) => setJournalTile(tile)}
@@ -748,7 +734,7 @@ export function App() {
                 habits={board.weeklyHabits}
                 words={mindMapWords}
                 reflections={board.weeklyReflections}
-                isNight={board.surface === 'night'}
+                isNight={isNight}
                 onChangeHabits={(weeklyHabits, coalesceKey) =>
                   editBoard((prev) => ({ ...prev, weeklyHabits }), { undoable: true, coalesceKey })
                 }
@@ -776,7 +762,7 @@ export function App() {
                 mindMap={board.mindMap}
                 goalCountsByWord={goalCountsByWord}
                 lightsOn={lightsOn}
-                isNight={board.surface === 'night'}
+                isNight={isNight}
                 onChange={handleMindMapChange}
                 onAddWord={handleAddWord}
                 onRemoveWord={handleRemoveWord}
@@ -849,17 +835,15 @@ export function App() {
               aria-label="Turn the lights on"
               initial={{ opacity: 1 }}
               // Hold while the bulbs light one after another, then lift the curtain
-              exit={{ opacity: 0, pointerEvents: 'none', transition: { duration: 0.55, delay: 0.5, ease: 'easeOut' } }}
+              exit={{ opacity: 0, pointerEvents: 'none', transition: { duration: 0.7, delay: 1.1, ease: 'easeOut' } }}
               className="arrival fixed inset-0 z-50 flex flex-col items-center justify-center p-6 bg-[#130f22]/[0.88] backdrop-blur-[2px] overflow-hidden"
             >
-              <div className="pointer-events-none absolute top-0 inset-x-0">
-                <ArrivalLights />
-              </div>
+              <ArrivalLights onAllLit={turnLightsOn} />
 
               <motion.div
                 initial={{ opacity: 0, y: 12, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, scale: 1.04, y: -8 }}
+                exit={{ opacity: 0, scale: 1.04, y: -8, transition: { duration: 0.35 } }}
                 transition={{ type: 'spring', stiffness: 300, damping: 26 }}
                 className="relative w-full max-w-sm rounded-2xl bg-[#1e1836] text-[#faf6ed] border-2 border-[#ffd166]/65 shadow-[6px_6px_0_#0b0814] p-7 text-center"
               >
@@ -870,15 +854,11 @@ export function App() {
                   Turn the lights on.
                 </h2>
                 <p className="mt-3 text-[15px] text-[#c8c0dc] leading-relaxed text-pretty">
-                  Flip the switch and step into your 2027 vision board.
+                  Flip the switch, or tap the bulbs one by one, and step into your 2027 vision board.
                 </p>
                 <button
                   type="button"
-                  onClick={() => {
-                    setLightsOn(true);
-                    setArrivalDismissed(true);
-                    playLightSwitch(true);
-                  }}
+                  onClick={turnLightsOn}
                   className="mt-6 min-h-[48px] px-6 rounded-full bg-[#ffd166] hover:bg-[#ffdc85] text-[#231942] border-2 border-[#231942] shadow-[3px_3px_0_#f05a3e] font-bold text-sm inline-flex items-center gap-2 transition-[transform,background-color] active:translate-y-0.5"
                 >
                   <Lightbulb className="w-4 h-4" />

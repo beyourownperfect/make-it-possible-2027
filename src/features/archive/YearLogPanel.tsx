@@ -5,6 +5,7 @@
 import { useMemo, useState } from 'react';
 import { Copy, Download, FileText, FolderSync, Sparkles, Trash2 } from 'lucide-react';
 import type { ActivityEvent, BoardState } from '../../domain/board';
+import { isBlankTile } from '../../domain/bingo';
 import { buildAiSummaryPrompt, generateYearLogMarkdown } from '../../domain/yearLog';
 import { isFileSyncSupported } from '../../services/localMarkdownSync';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -38,6 +39,7 @@ export function YearLogPanel({
     [board, events],
   );
 
+  const goalCount = board.bingo.tiles.filter((t) => !isBlankTile(t)).length;
   const wordCount = board.mindMap.nodes.filter((n) => n.kind === 'category').length;
   const noteCount = board.mindMap.nodes.filter((n) => n.kind === 'note').length;
   const journalCount = board.bingo.tiles.filter((t) => Boolean(t.completionJournal?.entry.trim())).length;
@@ -103,7 +105,7 @@ export function YearLogPanel({
       {/* Stat Chips */}
       <div className="mt-4 flex flex-wrap gap-2 text-xs font-stamp font-bold">
         <span className="px-2.5 py-1 rounded-full bg-well border border-line">
-          {board.bingo.tiles.length} goals
+          {goalCount} {goalCount === 1 ? 'goal' : 'goals'}
         </span>
         <span className="px-2.5 py-1 rounded-full bg-[#ebf6ef] text-[#231942] border border-[#231942]">
           {wordCount} {wordCount === 1 ? 'word' : 'words'}

@@ -1,14 +1,24 @@
 import 'fake-indexeddb/auto';
 import { clear, get, set } from 'idb-keyval';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { loadBoardState } from '../../services/boardStore';
 import { App } from '../App';
 
-beforeEach(() => clear());
+beforeEach(() => {
+  sessionStorage.clear();
+  return clear();
+});
 
+async function writeGoal(user: ReturnType<typeof userEvent.setup>, text: string) {
+  await user.click(screen.getByRole('button', { name: 'Write goal 1' }));
+  await user.type(screen.getByRole('textbox', { name: 'Write goal 1' }), `${text}{Enter}`);
+}
+
+/** A new visit, so the welcome curtain is there. */
 async function openApp() {
+  sessionStorage.clear();
   const user = userEvent.setup();
   render(<App />);
   // Let the saved board load first
@@ -42,6 +52,12 @@ describe('Make it POSSIBLE! Vision Board v2', () => {
     await user.click(screen.getByRole('button', { name: /change grid size/i }));
     expect(screen.getByRole('button', { name: /4×4/i })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /change grid size/i }));
+
+    // The review waits for December 2027
+    expect(screen.queryByRole('button', { name: /year-end review/i })).not.toBeInTheDocument();
+
+    // A blank square is written on in place
+    await writeGoal(user, 'Read 12 books that move me');
 
     // Marking a goal Done opens the Completion Journal modal
     await user.click(screen.getByRole('button', { name: /stamp read 12 books that move me complete/i }));
@@ -84,6 +100,51 @@ describe('Make it POSSIBLE! Vision Board v2', () => {
     await user.click(screen.getByRole('button', { name: /^archive$/i }));
     expect(screen.getAllByText(/Health/i).length).toBeGreaterThan(0);
   }, 15000);
+});
+
+describe('blank squares', () => {
+  it('offers ideas, swaps them, and undoes them', async () => {
+    const user = await openApp();
+    expect(screen.getAllByText('What do you want in 2027?')).toHaveLength(9);
+    await user.click(screen.getByRole('button', { name: 'Suggest an idea for goal 2' }));
+    expect(screen.getByRole('group', { name: 'Goal 2: Read 12 books that move me' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Try another idea for goal 2' }));
+    expect(screen.getByRole('group', { name: 'Goal 2: Take a slow weekend trip' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getAllByText('What do you want in 2027?')).toHaveLength(9);
+  });
+});
+
+describe('welcome lights', () => {
+  const curtain = () => screen.queryByRole('dialog', { name: 'Turn the lights on' });
+
+  it('opens when every bulb is lit by hand, and does not repeat on a reload', async () => {
+    render(<App />);
+    for (const bulb of curtain()!.querySelectorAll('[data-bulb]')) {
+      fireEvent.pointerDown(bulb);
+      fireEvent.pointerUp(bulb);
+    }
+    await waitFor(() => expect(curtain()).not.toBeInTheDocument(), { timeout: 4000 });
+    expect(screen.getByRole('button', { name: /toggle string lights/i })).toHaveAttribute('aria-pressed', 'true');
+
+    cleanup();
+    render(<App />);
+    expect(curtain()).not.toBeInTheDocument();
+  });
+});
+
+describe('year view', () => {
+  it('adds up check-ins and opens a week', async () => {
+    const user = await openApp();
+    await user.click(screen.getByRole('button', { name: /^weekly$/i }));
+    await user.click(screen.getAllByRole('button', { name: /^today$/i })[0]!);
+    await user.click(screen.getByRole('button', { name: /year view/i }));
+    const habit = screen.getByRole('region', { name: /slow morning start/i });
+    expect(habit).toHaveTextContent('1 check-in · goal met in 0 weeks');
+    await user.click(within(habit).getByRole('button', { name: /1 of 5/ }));
+    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+  });
 });
 
 describe('saving', () => {
@@ -167,6 +228,7 @@ describe('dialogs', () => {
 
   it('keeps a reflection when the journal is closed without choosing Skip', async () => {
     const user = await openApp();
+    await writeGoal(user, 'Read 12 books');
     await user.click(screen.getByRole('button', { name: /stamp read 12 books/i }));
     const field = screen.getByLabelText(/completion journal reflection/i);
     expect(field).toHaveFocus();

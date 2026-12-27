@@ -15,160 +15,9 @@ export const TEXT_LIMITS = {
   activitySummary: 300,
 } as const;
 
-export const SurfaceIdSchema = z.enum(['newsprint', 'riso-mint', 'butter', 'night']);
+/** Light and dark. The ids are older than the names, and saved boards use them. */
+export const SurfaceIdSchema = z.enum(['newsprint', 'night']);
 export type SurfaceId = z.infer<typeof SurfaceIdSchema>;
-
-export const SURFACE_OPTIONS: Array<{
-  id: SurfaceId;
-  label: string;
-  subtitle: string;
-  swatch: string;
-}> = [
-  { id: 'newsprint', label: 'Newsprint', subtitle: 'Crisp editorial sheet', swatch: '#f8f6f0' },
-  { id: 'riso-mint', label: 'Riso Mint', subtitle: 'Fresh print-shop mint', swatch: '#ebf6ef' },
-  { id: 'butter', label: 'Butter Zine', subtitle: 'Sunny morning wash', swatch: '#fff6d9' },
-  { id: 'night', label: 'Night Issue', subtitle: 'Plum ink & bright pops', swatch: '#1b1730' },
-];
-
-export const FastenerKindSchema = z.enum([
-  'none',
-  'pin-crimson',
-  'pin-brass',
-  'pin-pine',
-  'pin-cobalt',
-  'pin-cream',
-  'tape-kraft',
-  'tape-sage',
-  'tape-rose',
-  'tape-gold',
-  'paperclip',
-  'wax-crimson',
-  'wax-pine',
-  'wax-brass',
-]);
-export type FastenerKind = z.infer<typeof FastenerKindSchema>;
-
-export const PolaroidFrameSchema = z.enum(['polaroid', 'torn', 'film', 'matte', 'stamp']);
-export type PolaroidFrame = z.infer<typeof PolaroidFrameSchema>;
-
-export const DoodleStrokeSchema = z.object({
-  id: z.string().min(1),
-  tool: z.enum(['pencil', 'highlighter']),
-  color: z.string().min(3).max(32),
-  width: z.number().min(1).max(36),
-  // Flat normalized or pixel coords [x0, y0, x1, y1, ...]
-  points: z.array(z.number()).max(6000),
-});
-export type DoodleStroke = z.infer<typeof DoodleStrokeSchema>;
-
-export const ZoneSchema = z.object({
-  id: z.string().min(1),
-  label: z.string().min(1).max(48),
-  x: z.number(),
-  y: z.number(),
-  width: z.number().min(160).max(1400),
-  height: z.number().min(120).max(1200),
-  accent: z.string().min(3).max(32),
-});
-export type Zone = z.infer<typeof ZoneSchema>;
-
-export const PocketSlipSchema = z.object({
-  id: z.string().min(1),
-  text: z.string().max(240),
-  tone: z.enum(['ivory', 'parchment', 'blush', 'sage']).default('ivory'),
-});
-export type PocketSlip = z.infer<typeof PocketSlipSchema>;
-
-const BaseItemSchema = z.object({
-  id: z.string().min(1),
-  x: z.number(),
-  y: z.number(),
-  width: z.number().min(90).max(640),
-  rotation: z.number().min(-35).max(35),
-  zIndex: z.number().int(),
-  fastener: FastenerKindSchema.default('pin-brass'),
-  locked: z.boolean().optional(),
-});
-
-export const WordItemSchema = BaseItemSchema.extend({
-  kind: z.literal('word'),
-  word: z.string().min(1).max(32),
-  subtitle: z.string().max(120),
-  sealColor: z.enum(['crimson', 'brass', 'pine', 'cobalt']).default('crimson'),
-});
-
-export const PolaroidItemSchema = BaseItemSchema.extend({
-  kind: z.literal('polaroid'),
-  mediaId: z.string().nullable(),
-  caption: z.string().max(120),
-  backNote: z.string().max(800),
-  dateLabel: z.string().max(40),
-  tags: z.array(z.string().max(24)).max(6),
-  frame: PolaroidFrameSchema.default('polaroid'),
-  backDoodles: z.array(DoodleStrokeSchema).default([]),
-});
-
-export const QuoteItemSchema = BaseItemSchema.extend({
-  kind: z.literal('quote'),
-  text: z.string().max(500),
-  source: z.string().max(120),
-  url: z.string().max(500).default(''),
-});
-
-export const SwatchItemSchema = BaseItemSchema.extend({
-  kind: z.literal('swatch'),
-  title: z.string().max(60),
-  colors: z.array(z.string().regex(/^#[0-9a-fA-F]{6}$/)).min(2).max(6),
-});
-
-export const TicketItemSchema = BaseItemSchema.extend({
-  kind: z.literal('ticket'),
-  title: z.string().max(80),
-  subtitle: z.string().max(80),
-  stubCode: z.string().max(16),
-  dateLabel: z.string().max(32),
-  tint: z.enum(['cream', 'sage', 'rose', 'cobalt']).default('cream'),
-});
-
-export const PocketItemSchema = BaseItemSchema.extend({
-  kind: z.literal('pocket'),
-  label: z.string().max(60),
-  slips: z.array(PocketSlipSchema).max(16),
-});
-
-export const RitualItemSchema = BaseItemSchema.extend({
-  kind: z.literal('ritual'),
-  title: z.string().max(60),
-  cue: z.string().max(80),
-  // Soft weekly dots (7 booleans, calm non-punishing check-in)
-  dots: z.array(z.boolean()).length(7),
-});
-
-export const BoardItemSchema = z.discriminatedUnion('kind', [
-  WordItemSchema,
-  PolaroidItemSchema,
-  QuoteItemSchema,
-  SwatchItemSchema,
-  TicketItemSchema,
-  PocketItemSchema,
-  RitualItemSchema,
-]);
-export type BoardItem = z.infer<typeof BoardItemSchema>;
-export type WordItem = z.infer<typeof WordItemSchema>;
-export type PolaroidItem = z.infer<typeof PolaroidItemSchema>;
-export type QuoteItem = z.infer<typeof QuoteItemSchema>;
-export type SwatchItem = z.infer<typeof SwatchItemSchema>;
-export type TicketItem = z.infer<typeof TicketItemSchema>;
-export type PocketItem = z.infer<typeof PocketItemSchema>;
-export type RitualItem = z.infer<typeof RitualItemSchema>;
-
-export const TwineSchema = z.object({
-  id: z.string().min(1),
-  fromId: z.string().min(1),
-  toId: z.string().min(1),
-  color: z.enum(['crimson', 'gold', 'linen', 'pine']).default('crimson'),
-});
-export type Twine = z.infer<typeof TwineSchema>;
 
 export const BingoStatusSchema = z.enum(['pending', 'done', 'missed']);
 export type BingoStatus = z.infer<typeof BingoStatusSchema>;
@@ -286,9 +135,6 @@ export const TimeCapsuleSchema = z.object({
 });
 export type TimeCapsule = z.infer<typeof TimeCapsuleSchema>;
 
-export const BOARD_WIDTH = 1600;
-export const BOARD_HEIGHT = 1040;
-
 export function createStarterMindMap(): MindMapState {
   return {
     nodes: [
@@ -312,11 +158,13 @@ export const BoardStateSchema = z.object({
   title: z.string().min(1).max(80),
   year: z.number().int().default(2027),
   surface: SurfaceIdSchema,
-  showZones: z.boolean().default(true),
-  zones: z.array(ZoneSchema),
-  items: z.array(BoardItemSchema),
-  twines: z.array(TwineSchema),
-  doodles: z.array(DoodleStrokeSchema),
+  // The first version had a free-form wall. Nothing shows it any more, but what people
+  // made there stays in their saved board and backups exactly as it was.
+  showZones: z.unknown().optional(),
+  zones: z.array(z.unknown()).default([]),
+  items: z.array(z.unknown()).default([]),
+  twines: z.array(z.unknown()).default([]),
+  doodles: z.array(z.unknown()).default([]),
   bingo: BingoCardSchema,
   mindMap: MindMapStateSchema.default(() => createStarterMindMap()),
   weeklyHabits: z.array(WeeklyHabitSchema).default([]),
@@ -356,50 +204,40 @@ export function makeId(prefix: string): string {
   return `${prefix}_${rand}`;
 }
 
-export function isSafeHttpUrl(raw: string): boolean {
-  const trimmed = raw.trim();
-  if (!trimmed) return false;
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
+/** Offered one at a time on a blank square. */
+export const GOAL_IDEAS = [
+  'Read 12 books that move me',
+  'Take a slow weekend trip',
+  'Try pottery or printmaking',
+  'Host a cozy dinner night',
+  'Keep a morning tea ritual',
+  'Walk somewhere new monthly',
+  'Cook 10 recipes from scratch',
+  'Write a handwritten letter',
+  'Learn a song or craft skill',
+  'Unplug for a full Sunday',
+  'Finish a creative project',
+  'Refresh one corner of home',
+  'Watch a sunrise outdoors',
+  'Build a calm sleep rhythm',
+  'Visit a quiet museum or park',
+  'Celebrate a small win weekly',
+  'Fill a pocket sketchbook',
+  'Say no with kindness',
+  'Swim in open water',
+  'Revisit an old favorite book',
+  'Try a solo café morning',
+  'Save for something joyful',
+  'Plant herbs by the window',
+  'Print 2027 favorite photos',
+  'Keep my word to myself',
+];
 
-export function createStarterBingo(size: 3 | 4 | 5 = 3): BingoCard {
-  const prompts = [
-    'Read 12 books that move me',
-    'Take a slow weekend trip',
-    'Try pottery or printmaking',
-    'Host a cozy dinner night',
-    'Keep a morning tea ritual',
-    'Walk somewhere new monthly',
-    'Cook 10 recipes from scratch',
-    'Write a handwritten letter',
-    'Learn a song or craft skill',
-    'Unplug for a full Sunday',
-    'Finish a creative project',
-    'Refresh one corner of home',
-    'Watch a sunrise outdoors',
-    'Build a calm sleep rhythm',
-    'Visit a quiet museum or park',
-    'Celebrate a small win weekly',
-    'Fill a pocket sketchbook',
-    'Say no with kindness',
-    'Swim in open water',
-    'Revisit an old favorite book',
-    'Try a solo café morning',
-    'Save for something joyful',
-    'Plant herbs by the window',
-    'Print 2027 favorite photos',
-    'Keep my word to myself',
-  ];
-  const total = size * size;
-  const centerIdx = size % 2 === 1 ? Math.floor(total / 2) : -1;
-  const tiles: BingoTile[] = Array.from({ length: total }, (_, i) => ({
+/** A square nobody has written on yet. */
+export function createBlankTile(size: number, i: number): BingoTile {
+  return {
     id: `bingo_${size}_${i}`,
-    label: i === centerIdx ? '2027 Anchor Goal' : (prompts[i] ?? 'Add a 2027 goal'),
+    label: '',
     mediaId: null,
     mediaPosX: 50,
     mediaPosY: 50,
@@ -412,7 +250,11 @@ export function createStarterBingo(size: 3 | 4 | 5 = 3): BingoCard {
     stampRotation: ((i * 7) % 15) - 7,
     stampStyle: i % 3 === 0 ? 'wax' : 'ink',
     isFree: false,
-  }));
+  };
+}
+
+export function createStarterBingo(size: 3 | 4 | 5 = 3): BingoCard {
+  const tiles = Array.from({ length: size * size }, (_, i) => createBlankTile(size, i));
   return { size, title: '2027 Vision Board', tiles, parkedTiles: [] };
 }
 
@@ -495,150 +337,14 @@ export function shiftWeekKey(weekKey: string, deltaWeeks: number): string {
 }
 
 export function createStarterBoard(): BoardState {
-  const wordId = 'item_word_2027';
-  const polaroid1 = 'item_pol_morning';
-  const polaroid2 = 'item_pol_travel';
-  const quoteId = 'item_quote_1';
-  const ticketId = 'item_ticket_1';
-  const pocketId = 'item_pocket_1';
-  const swatchId = 'item_swatch_1';
-  const ritualId = 'item_ritual_1';
-
   return {
     schemaVersion: 1,
     title: 'Make it POSSIBLE!',
     year: 2027,
     surface: 'newsprint',
-    showZones: true,
-    zones: [
-      { id: 'zone_craft', label: '01 / Make', x: 52, y: 54, width: 470, height: 430, accent: '#2d63e2' },
-      { id: 'zone_travel', label: '02 / Go', x: 1068, y: 54, width: 480, height: 430, accent: '#f05a3e' },
-      { id: 'zone_home', label: '03 / Rest', x: 52, y: 520, width: 470, height: 458, accent: '#46a87e' },
-      { id: 'zone_people', label: '04 / People', x: 1068, y: 520, width: 480, height: 458, accent: '#ffd166' },
-    ],
-    items: [
-      {
-        id: wordId,
-        kind: 'word',
-        x: 615,
-        y: 345,
-        width: 370,
-        rotation: -0.6,
-        zIndex: 10,
-        fastener: 'pin-cobalt',
-        word: 'POSSIBLE.',
-        subtitle: 'Bold year. Calm pace. Less filler.',
-        sealColor: 'crimson',
-      },
-      {
-        id: polaroid1,
-        kind: 'polaroid',
-        x: 112,
-        y: 122,
-        width: 226,
-        rotation: -2.8,
-        zIndex: 4,
-        fastener: 'tape-gold',
-        mediaId: null,
-        caption: 'Slow mornings & making',
-        backNote: 'Drop a photo here (or paste with Ctrl/Cmd+V). Click flip ↻ to write your 2027 note or sketch on the back.',
-        dateLabel: 'JAN 2027',
-        tags: ['make', 'ritual'],
-        frame: 'polaroid',
-        backDoodles: [],
-      },
-      {
-        id: polaroid2,
-        kind: 'polaroid',
-        x: 1140,
-        y: 122,
-        width: 228,
-        rotation: 2.6,
-        zIndex: 5,
-        fastener: 'pin-crimson',
-        mediaId: null,
-        caption: 'Somewhere bright & new',
-        backNote: 'Where do you want to wake up in 2027? Drop a photo of the light, mountains, ocean, or café you picture.',
-        dateLabel: 'SUMMER 27',
-        tags: ['go'],
-        frame: 'stamp',
-        backDoodles: [],
-      },
-      {
-        id: quoteId,
-        kind: 'quote',
-        x: 612,
-        y: 92,
-        width: 342,
-        rotation: 1.0,
-        zIndex: 3,
-        fastener: 'tape-sage',
-        text: 'How we spend our days is, of course, how we spend our lives.',
-        source: 'Annie Dillard',
-        url: '',
-      },
-      {
-        id: ticketId,
-        kind: 'ticket',
-        x: 1110,
-        y: 590,
-        width: 282,
-        rotation: -2.0,
-        zIndex: 6,
-        fastener: 'paperclip',
-        title: 'First Big Creative Trip',
-        subtitle: 'Window seat · One sketchbook',
-        stubCode: '2027-A1',
-        dateLabel: 'AUTUMN 27',
-        tint: 'cobalt',
-      },
-      {
-        id: pocketId,
-        kind: 'pocket',
-        x: 108,
-        y: 592,
-        width: 274,
-        rotation: 1.4,
-        zIndex: 7,
-        fastener: 'pin-pine',
-        label: 'Pocket of Good Ideas',
-        slips: [
-          { id: 'slip_1', text: 'Ship one playful thing every month.', tone: 'ivory' },
-          { id: 'slip_2', text: 'Sunlight across the desk before 9 AM.', tone: 'parchment' },
-          { id: 'slip_3', text: 'Protect slow Sunday mornings.', tone: 'sage' },
-        ],
-      },
-      {
-        id: swatchId,
-        kind: 'swatch',
-        x: 615,
-        y: 668,
-        width: 314,
-        rotation: -0.9,
-        zIndex: 2,
-        fastener: 'pin-cream',
-        title: '2027 Issue Palette',
-        colors: ['#231942', '#f05a3e', '#2d63e2', '#ffd166', '#46a87e'],
-      },
-      {
-        id: ritualId,
-        kind: 'ritual',
-        x: 1152,
-        y: 775,
-        width: 256,
-        rotation: 1.8,
-        zIndex: 6,
-        fastener: 'tape-rose',
-        title: 'Morning Tea & Page',
-        cue: '10 quiet minutes before screens',
-        dots: [true, true, false, false, false, false, false],
-      },
-    ],
-    twines: [
-      { id: 'twine_1', fromId: wordId, toId: polaroid1, color: 'gold' },
-      { id: 'twine_2', fromId: wordId, toId: polaroid2, color: 'crimson' },
-      { id: 'twine_3', fromId: wordId, toId: ticketId, color: 'pine' },
-    ],
+    zones: [],
+    items: [],
+    twines: [],
     doodles: [],
     bingo: createStarterBingo(3),
     mindMap: createStarterMindMap(),

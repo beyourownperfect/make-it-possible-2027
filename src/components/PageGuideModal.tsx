@@ -18,10 +18,12 @@ const GUIDES: Record<GuidePage, { heading: string; intro: string; tips: GuideIte
     heading: 'How to use 2027 Vision Board',
     intro: 'Every square is a 2027 goal with a photo on the front, its meaning & Word tags tucked behind, and a calm journal prompt when you finish it.',
     tips: [
+      { title: 'Write your goals', detail: 'Tap an empty square and type what you want. Stuck? Tap Idea for a suggestion, and the shuffle icon for another one.', badge: 'Goals' },
       { title: 'Drop & frame photos', detail: 'Click the photo icon on any square (or drag a Pinterest image onto it). Click the Move icon to drag which part shows and zoom − / +.', badge: 'Photo' },
       { title: 'Tag to Mind-Map Words', detail: 'Add words like Health or Creativity on the Weekly Mind Map, then flip any Vision Board tile to link it — and use the filter chips above the grid!', badge: 'Tags' },
       { title: 'Complete & Journal', detail: 'Marking a goal Done turns it green and opens a gentle journaling prompt. Reflections save on the card back and straight into YEAR_LOG_2027.md.', badge: 'Journal' },
-      { title: 'Year-End Review (Green / Red)', detail: 'Hit Year-End Review at year-end to mark every picture Done (green overlay) or Did not do (red overlay) with a live breakdown bar.', badge: 'Review' },
+      { title: 'Year-End Review (Green / Red)', detail: 'The Year-End Review button appears on December 1, 2027. Use it to mark every picture Done (green overlay) or Did not do (red overlay) with a live breakdown bar.', badge: 'Review' },
+      { title: 'Play with the lights', detail: 'Tap any bulb to switch it, or slide across the string to play it. The bulb button in the top bar switches them all.', badge: 'Lights' },
       { title: 'Optional grid sizes', detail: 'Click the compact size pill (e.g. 3×3 ▾) only if you want to expand to 4×4 or 5×5.', badge: 'Size' },
     ],
   },
@@ -30,6 +32,7 @@ const GUIDES: Record<GuidePage, { heading: string; intro: string; tips: GuideIte
     intro: 'Visit once a week for a calm 2-minute check-in on your habits, then shape your empty dotted-grid Vision Board 2027 mind map.',
     tips: [
       { title: 'Tactile Habit Tracker', detail: 'Tap the yellow Today button on any habit for a 1-second check-in, link habits to Mind-Map Words, set gentle weekly targets (e.g. 4×/wk), and write a 2-line reflection.', badge: 'Habits' },
+      { title: 'See your whole year', detail: 'Tap Year view to see every week of check-ins for each habit. Tap a square to open that week.', badge: 'Year' },
       { title: 'Drop Mind-Map Words', detail: 'Click + Health, + Wealth, + Relationship, + Creativity (or add custom words) to sprout them from the center "Vision Board 2027" node.', badge: 'Words' },
       { title: 'Resize & Play', detail: 'Select any Word or Note to shrink/enlarge it with − / + or the corner ↘ handle — make top priorities bigger! Drag anything freely on the dotted grid.', badge: 'Resize' },
       { title: 'Pull Strings to Notes', detail: 'Click + Note on the center or any Word to draw an elastic curved string out to a "things to keep in mind" reminder. Tap any string to pluck it!', badge: 'Strings' },

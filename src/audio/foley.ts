@@ -1,4 +1,4 @@
-// 24+ procedural tactile Foley sounds for Make it POSSIBLE!
+// Procedural tactile Foley sounds for Make it POSSIBLE!
 // Every sound carries subtle organic pitch, filter, and gain jitter plus optional stereo pan (panX: 0..1)
 // so interacting across the board sounds warm, physical, and never repetitive.
 
@@ -109,12 +109,6 @@ export function playPaperLift(panX?: number): void {
   tone({ freq: 240, freqEnd: 320, duration: 0.06, gain: 0.06, type: 'triangle', panX });
 }
 
-/** Soft cotton card sliding across baize or cork. */
-export function playPaperSlide(panX?: number): void {
-  noiseBurst({ duration: 0.28, freq: 920, freqEnd: 1750, q: 0.65, gain: 0.3, shape: 'pink', panX });
-  noiseBurst({ duration: 0.19, freq: 2100, freqEnd: 1250, q: 1.0, gain: 0.16, delay: 0.08, panX });
-}
-
 /** Quiet matte thud when a card settles onto the board. */
 export function playPaperSettle(panX?: number): void {
   tone({ freq: 165, freqEnd: 78, duration: 0.085, gain: 0.2, type: 'sine', panX });
@@ -131,22 +125,6 @@ export function playPaperRip(panX?: number): void {
 export function playPolaroidFlip(panX?: number): void {
   noiseBurst({ duration: 0.11, freq: 1750, freqEnd: 2950, q: 0.95, gain: 0.34, shape: 'crisp', panX });
   tone({ freq: 265, freqEnd: 150, duration: 0.055, gain: 0.14, type: 'triangle', delay: 0.02, panX });
-}
-
-/** Playful soft fanning flutter of pocket slips. */
-export function playCardFan(panX?: number): void {
-  for (let i = 0; i < 3; i++) {
-    noiseBurst({
-      duration: 0.07,
-      freq: 1500 + i * 320,
-      freqEnd: 2400 + i * 250,
-      q: 1.1,
-      gain: 0.16,
-      delay: i * 0.055,
-      shape: 'crisp',
-      panX,
-    });
-  }
 }
 
 /** Subtle calm selection click for toolbar chips, zones, tabs. */
@@ -170,25 +148,6 @@ export function playPinPullOut(panX?: number): void {
   noiseBurst({ duration: 0.055, freq: 2200, freqEnd: 3400, q: 1.5, gain: 0.2, shape: 'crisp', panX });
 }
 
-/** Subtle adhesive peel of translucent washi tape. */
-export function playTapePeel(panX?: number): void {
-  noiseBurst({ duration: 0.18, freq: 2400, freqEnd: 3900, q: 1.35, gain: 0.24, shape: 'crisp', panX });
-  noiseBurst({ duration: 0.1, freq: 4400, freqEnd: 2900, q: 1.6, gain: 0.13, delay: 0.07, type: 'highpass', panX });
-}
-
-/** Quick snip-tear when placing washi tape. */
-export function playTapeTear(panX?: number): void {
-  noiseBurst({ duration: 0.13, freq: 2600, freqEnd: 4600, q: 1.2, gain: 0.3, shape: 'crisp', panX });
-  tone({ freq: 420, freqEnd: 190, duration: 0.045, gain: 0.09, type: 'triangle', delay: 0.05, panX });
-}
-
-/** Metallic bright snap of a brass paperclip. */
-export function playPaperclipSnap(panX?: number): void {
-  tone({ freq: 1580, freqEnd: 920, duration: 0.05, gain: 0.14, type: 'triangle', panX });
-  tone({ freq: 2480, freqEnd: 1950, duration: 0.04, gain: 0.09, type: 'sine', delay: 0.014, panX });
-  noiseBurst({ duration: 0.032, freq: 3800, q: 2.2, gain: 0.18, shape: 'crisp', panX });
-}
-
 /** Molten wax pooling gently while holding to seal. */
 export function playWaxPool(panX?: number): void {
   noiseBurst({ duration: 0.48, freq: 460, freqEnd: 740, q: 0.65, gain: 0.22, type: 'lowpass', shape: 'soft', panX });
@@ -200,13 +159,6 @@ export function playWaxPress(panX?: number): void {
   noiseBurst({ duration: 0.22, freq: 520, q: 0.65, gain: 0.3, type: 'lowpass', shape: 'soft', panX });
   tone({ freq: 170, freqEnd: 58, duration: 0.17, gain: 0.38, type: 'sine', panX });
   tone({ freq: 340, freqEnd: 460, duration: 0.22, gain: 0.11, type: 'sine', delay: 0.035, panX });
-}
-
-/** Crisp snapping crack when breaking a wax seal. */
-export function playWaxCrack(panX?: number): void {
-  noiseBurst({ duration: 0.095, freq: 3000, q: 1.4, gain: 0.44, shape: 'crisp', panX });
-  noiseBurst({ duration: 0.075, freq: 4300, q: 1.6, gain: 0.26, delay: 0.025, type: 'highpass', panX });
-  tone({ freq: 185, freqEnd: 58, duration: 0.13, gain: 0.34, type: 'sine', panX });
 }
 
 // --- Twine, Tools, Stamp & Doodle ---
@@ -224,12 +176,6 @@ export function playTwinePluck(lengthPx = 220, panX?: number): void {
   noiseBurst({ duration: 0.03, freq: 2400, q: 1.6, gain: 0.14, shape: 'crisp', panX });
 }
 
-/** Light metallic snip of craft scissors (cutting twine / removing tape). */
-export function playScissorsSnip(panX?: number): void {
-  noiseBurst({ duration: 0.06, freq: 3800, freqEnd: 6200, q: 2.0, gain: 0.28, shape: 'crisp', panX });
-  tone({ freq: 2100, freqEnd: 1120, duration: 0.045, gain: 0.1, type: 'triangle', panX });
-}
-
 /** Heavy wooden rubber stamp thumping a 2027 Bingo tile or postmark. */
 export function playStampThump(panX?: number): void {
   tone({ freq: 185, freqEnd: 52, duration: 0.15, gain: 0.42, type: 'sine', panX });
@@ -237,71 +183,7 @@ export function playStampThump(panX?: number): void {
   noiseBurst({ duration: 0.085, freq: 760, freqEnd: 420, q: 0.9, gain: 0.3, shape: 'pink', panX });
 }
 
-/** Velocity-gated subtle graphite pencil scratch on cotton paper. */
-let lastScratchAt = 0;
-export function playPencilScratch(speed = 1, panX?: number): void {
-  const now = performance.now();
-  if (now - lastScratchAt < 58) return;
-  lastScratchAt = now;
-  const clamped = Math.max(0.2, Math.min(1.8, speed));
-  noiseBurst({
-    duration: 0.065,
-    freq: 1950 + clamped * 520,
-    freqEnd: 1650 + clamped * 400,
-    q: 1.35,
-    gain: Math.min(0.16, 0.06 + clamped * 0.055),
-    shape: 'crisp',
-    attack: 0.012,
-    panX,
-  });
-}
-
-/** Soft felt-tip swoosh for translucent highlighter. */
-let lastHighlighterAt = 0;
-export function playHighlighterSwoosh(panX?: number): void {
-  const now = performance.now();
-  if (now - lastHighlighterAt < 85) return;
-  lastHighlighterAt = now;
-  noiseBurst({
-    duration: 0.095,
-    freq: 1100,
-    freqEnd: 1500,
-    q: 0.7,
-    gain: 0.1,
-    shape: 'pink',
-    attack: 0.02,
-    panX,
-  });
-}
-
-/** Soft matte rubber rub when erasing doodle marks. */
-let lastEraseAt = 0;
-export function playEraserRub(panX?: number): void {
-  const now = performance.now();
-  if (now - lastEraseAt < 95) return;
-  lastEraseAt = now;
-  noiseBurst({
-    duration: 0.09,
-    freq: 620,
-    freqEnd: 460,
-    q: 0.9,
-    gain: 0.14,
-    shape: 'soft',
-    panX,
-  });
-}
-
 // --- Pockets, Time Capsule, Bingo & Board Actions ---
-
-export function playPocketOpen(panX?: number): void {
-  noiseBurst({ duration: 0.24, freq: 880, freqEnd: 1850, q: 0.75, gain: 0.3, shape: 'pink', panX });
-  playCardFan(panX);
-}
-
-export function playSlipPull(panX?: number): void {
-  noiseBurst({ duration: 0.16, freq: 1450, freqEnd: 2650, q: 0.95, gain: 0.26, shape: 'crisp', panX });
-  tone({ freq: 310, freqEnd: 420, duration: 0.12, gain: 0.07, type: 'sine', delay: 0.05, panX });
-}
 
 export function playEnvelopeUnfold(panX?: number): void {
   noiseBurst({ duration: 0.22, freq: 980, freqEnd: 2200, q: 0.65, gain: 0.3, shape: 'pink', panX });
@@ -342,6 +224,21 @@ export function playShutterClick(): void {
 export function playSaveChime(): void {
   tone({ freq: 440, duration: 0.35, gain: 0.08, type: 'sine', delay: 0 });
   tone({ freq: 587.33, duration: 0.45, gain: 0.08, type: 'sine', delay: 0.07 });
+}
+
+/** A small glass bell for one bulb. Neighbouring bulbs climb a pentatonic scale, so any order sounds sweet. */
+export function playBulbNote(index: number, on: boolean, panX?: number): void {
+  const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
+  const freq = scale[index % scale.length] ?? 523.25;
+  tone({ freq: on ? freq : freq / 2, duration: on ? 0.5 : 0.2, gain: on ? 0.1 : 0.06, type: 'sine', panX });
+  if (on) tone({ freq: freq * 2, duration: 0.22, gain: 0.03, type: 'triangle', panX });
+}
+
+/** The whole string coming on, bulb after bulb. */
+export function playLightsWave(): void {
+  [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((freq, i) => {
+    tone({ freq, duration: 0.6, gain: 0.07, type: 'sine', delay: 0.08 + i * 0.16, panX: i / 4 });
+  });
 }
 
 /** Crisp tactile pull-chain / toggle click for the board string lights. */

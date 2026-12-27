@@ -14,18 +14,18 @@ import {
   ImagePlus,
   Move,
   RotateCcw,
+  Shuffle,
   Sparkles,
   Trash2,
   X,
   BookOpen,
-  Sun,
-  Moon,
 } from 'lucide-react';
 import {
   type BingoCard,
   type BingoStatus,
   type BingoTile,
   type MindMapNode,
+  GOAL_IDEAS,
   TEXT_LIMITS,
 } from '../../domain/board';
 import {
@@ -33,6 +33,9 @@ import {
   countStampedTiles,
   getBingoWinningLines,
   getTileStatus,
+  isBlankTile,
+  isReviewSeason,
+  nextGoalIdea,
   resizeBingoCard,
 } from '../../domain/bingo';
 import {
@@ -45,6 +48,7 @@ import {
 } from '../../audio/foley';
 import { useDialog } from '../../components/useDialog';
 import { GrowingTitle } from '../../components/GrowingTitle';
+import { useToday } from '../weekly/useToday';
 import { StringLights } from '../board/StringLights';
 
 interface BingoViewProps {
@@ -55,7 +59,7 @@ interface BingoViewProps {
   mediaUrls: Record<string, string>;
   lightsOn: boolean;
   isNight: boolean;
-  onToggleDarkMode: () => void;
+  year: number;
   /** Edits in a row with the same key undo as one step. */
   onChange: (next: BingoCard, coalesceKey?: string) => void;
   onGoalMarkedDone: (tile: BingoTile) => void;
@@ -90,7 +94,7 @@ export function BingoView({
   mediaUrls,
   lightsOn,
   isNight,
-  onToggleDarkMode,
+  year,
   onChange,
   onGoalMarkedDone,
   onEditJournal,
@@ -100,7 +104,13 @@ export function BingoView({
 }: BingoViewProps) {
   const [flippedIds, setFlippedIds] = useState<Set<string>>(() => new Set());
   const [framingId, setFramingId] = useState<string | null>(null);
-  const [reviewMode, setReviewMode] = useState(false);
+  const [reviewToggled, setReviewMode] = useState(false);
+  useToday(); // Renders again at midnight, so the review appears on time in an open tab
+  const inReviewSeason = isReviewSeason(year, new Date());
+  const reviewMode = reviewToggled && inReviewSeason;
+  // The square being written on, and the one showing a suggested idea
+  const [typingId, setTypingId] = useState<string | null>(null);
+  const [ideaId, setIdeaId] = useState<string | null>(null);
   const [sizeMenuOpen, setSizeMenuOpen] = useState(false);
   const [justStampedId, setJustStampedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
@@ -157,6 +167,7 @@ export function BingoView({
   const totalCount = bingo.tiles.length || 1;
   const donePct = Math.round((doneCount / totalCount) * 100);
   const missedPct = Math.round((missedCount / totalCount) * 100);
+  const hasBlankTiles = bingo.tiles.some(isBlankTile);
   const photoCount = bingo.tiles.filter((t) => Boolean(t.mediaId)).length;
 
   const toggleFlip = (tileId: string, panX: number) => {
@@ -234,6 +245,16 @@ export function BingoView({
     updateTile(idx, { wordIds: next });
   };
 
+  const suggestIdea = (idx: number, tile: BingoTile) => {
+    playPaperSettle();
+    setTypingId(null);
+    setIdeaId(tile.id);
+    updateTile(idx, { label: nextGoalIdea(bingo, tile.label) });
+  };
+
+  const goalTextSize =
+    bingo.size === 3 ? 'text-lg sm:text-xl md:text-[22px]' : 'text-lg sm:text-base';
+
   const triggerUploadFor = (tileId: string) => {
     playSoftTap();
     uploadTargetRef.current = tileId;
@@ -267,7 +288,7 @@ export function BingoView({
             isNight ? 'border-[#ffd166]/45' : 'border-[#231942]'
           } ${lightsOn && !isNight ? 'bg-[#fff9e6]' : lightsOn && isNight ? 'bg-[#130f22]' : 'bg-[#2a2344]'}`}
         >
-          <StringLights on={lightsOn} isNight={!lightsOn || isNight} />
+          <StringLights on={lightsOn} isNight={!lightsOn || isNight} interactive />
         </div>
 
         <div className="p-3.5 min-[400px]:p-4 sm:p-7">
@@ -323,48 +344,32 @@ export function BingoView({
               <p className={`text-[15px] leading-relaxed mt-1.5 max-w-[56ch] text-pretty ${isNight ? 'text-[#c8c0dc]' : 'text-[#5a5075]'}`}>
                 {reviewMode
                   ? 'Year-End Review: walk through every picture honestly — green for Done, red for Did not do.'
-                  : 'Drop a picture onto each square, tag it to a Mind-Map Word, flip to write its meaning, and reflect when done.'}
+                  : hasBlankTiles
+                    ? 'Tap a square and write what you want this year. Add a picture, then flip the card to say what it means to you.'
+                    : 'Drop a picture onto each square, tag it to a Mind-Map Word, flip to write its meaning, and reflect when done.'}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
-              {/* Light / Dark Mode Switch for the Vision Board */}
-              <button
-                type="button"
-                onClick={() => {
-                  playSoftTap();
-                  onToggleDarkMode();
-                }}
-                aria-pressed={isNight}
-                aria-label={isNight ? 'Switch to light mode' : 'Switch to dark mode'}
-                title={isNight ? 'Light mode' : 'Dark mode'}
-                className={`min-h-[42px] px-2 min-[380px]:px-2.5 sm:px-3 rounded-lg border-2 text-[13px] font-bold inline-flex items-center gap-1.5 transition-colors ${
-                  isNight
-                    ? 'bg-[#2a2347] text-[#ffd166] border-[#ffd166]/65 hover:bg-[#362d5a]'
-                    : 'bg-[#f8f6f0] text-[#231942] border-[#231942] hover:bg-[#ffd166]/50'
-                }`}
-              >
-                {isNight ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-                <span>{isNight ? 'Light' : 'Dark'}</span>
-              </button>
-
-              {/* Year-End Review Toggle */}
-              <button
-                type="button"
-                onClick={() => {
-                  playSoftTap();
-                  setReviewMode((v) => !v);
-                }}
-                aria-pressed={reviewMode}
-                className={`min-h-[42px] px-2 min-[380px]:px-2.5 sm:px-3.5 rounded-lg border-2 text-[13px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-[background-color,transform,box-shadow] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none ${
-                  reviewMode
-                    ? 'bg-coral-deep hover:bg-coral-deeper text-white border-[#231942]'
-                    : 'bg-[#ffd166] text-[#231942] border-[#231942] hover:bg-[#ffdb85]'
-                } shadow-hard-2`}
-              >
-                <ClipboardCheck className="w-4 h-4" />
-                <span>{reviewMode ? 'Exit Review' : 'Year-End Review'}</span>
-              </button>
+              {/* Year-End Review, from December 1 of the board's year */}
+              {inReviewSeason && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSoftTap();
+                    setReviewMode((v) => !v);
+                  }}
+                  aria-pressed={reviewMode}
+                  className={`min-h-[42px] px-2 min-[380px]:px-2.5 sm:px-3.5 rounded-lg border-2 text-[13px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-[background-color,transform,box-shadow] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none ${
+                    reviewMode
+                      ? 'bg-coral-deep hover:bg-coral-deeper text-white border-[#231942]'
+                      : 'bg-[#ffd166] text-[#231942] border-[#231942] hover:bg-[#ffdb85]'
+                  } shadow-hard-2`}
+                >
+                  <ClipboardCheck className="w-4 h-4" />
+                  <span>{reviewMode ? 'Exit Review' : 'Year-End Review'}</span>
+                </button>
+              )}
 
               {/* Collapsed Grid-Size Picker (only active size visible until clicked!) */}
               <div className="relative">
@@ -585,6 +590,9 @@ export function BingoView({
               const justStamped = justStampedId === tile.id;
               const imgUrl = tile.mediaId ? (mediaUrls[tile.mediaId] ?? null) : null;
               const panX = ((idx % bingo.size) + 0.5) / bingo.size;
+              const name = tile.label.trim() || `goal ${idx + 1}`;
+              const isTyping = typingId === tile.id && !imgUrl;
+              const isUnwritten = !tile.label.trim() && !tile.mediaId && status === 'pending';
               const isDragOver = dragOverId === tile.id;
               const matchesFilter =
                 !activeWordFilter || tile.wordIds.includes(activeWordFilter);
@@ -596,7 +604,7 @@ export function BingoView({
                 <motion.div
                   key={tile.id}
                   role="group"
-                  aria-label={`Goal ${idx + 1}: ${tile.label || 'untitled'}`}
+                  aria-label={`Goal ${idx + 1}: ${tile.label.trim() || 'not written yet'}`}
                   animate={
                     justStamped
                       ? { scale: [1, 0.94, 1.04, 1], opacity: matchesFilter ? 1 : 0.28 }
@@ -626,10 +634,16 @@ export function BingoView({
                   <div className={`flip-inner relative w-full h-full ${isFlipped ? 'is-flipped' : ''}`}>
                     {/* FRONT: Photo + Word Tags + Drag-to-Frame + Green/Red Overlay */}
                     <div
-                      // A click anywhere flips the card. Keyboard and screen reader users have the Flip button.
+                      // A click anywhere flips the card, or starts writing on an empty one.
+                      // Keyboard and screen reader users have buttons for both.
                       inert={isFlipped}
                       onClick={() => {
-                        if (framingId === tile.id) return;
+                        if (framingId === tile.id || isTyping) return;
+                        if (isUnwritten) {
+                          playSoftTap(panX);
+                          setTypingId(tile.id);
+                          return;
+                        }
                         toggleFlip(tile.id, panX);
                       }}
                       className={`flip-face goal-front absolute inset-0 rounded-xl border-2 overflow-hidden flex flex-col transition-[transform,box-shadow,background-color] duration-200 ${
@@ -742,7 +756,7 @@ export function BingoView({
                           <div className="relative flex-1 min-h-0 overflow-hidden">
                             <img
                               src={imgUrl}
-                              alt={tile.label}
+                              alt={name}
                               className="w-full h-full object-cover select-none"
                               style={{
                                 objectPosition: `${tile.mediaPosX ?? 50}% ${tile.mediaPosY ?? 50}%`,
@@ -775,7 +789,7 @@ export function BingoView({
                                       '0 1px 3px rgba(11, 8, 20, 0.95), 0 0 10px rgba(11, 8, 20, 0.65)',
                                   }}
                                 >
-                                  {tile.label}
+                                  {tile.label.trim() || 'Tap to name this goal'}
                                 </p>
                               </div>
                             )}
@@ -796,19 +810,40 @@ export function BingoView({
                             >
                               {idx + 1}
                             </span>
-                            <span
-                              className={`relative z-[1] font-editorial font-semibold leading-[1.15] text-balance ${
-                                status === 'pending' ? 'line-clamp-4' : 'line-clamp-3 mt-auto'
-                              } ${
-                                bingo.size === 3
-                                  ? 'text-lg sm:text-xl md:text-[22px]'
-                                  : 'text-lg sm:text-base'
-                              } ${
-                                isNight && !inLine ? 'text-[#faf6ed]' : 'text-[#231942]'
-                              }`}
-                            >
-                              {tile.label}
-                            </span>
+                            {isTyping ? (
+                              <GrowingTitle
+                                value={tile.label}
+                                onChange={(label) => updateTile(idx, { label }, `label:${tile.id}`)}
+                                onBlur={() => setTypingId((id) => (id === tile.id ? null : id))}
+                                autoFocus
+                                maxLength={TEXT_LIMITS.goalLabel}
+                                label={`Write goal ${idx + 1}`}
+                                placeholder="I want to…"
+                                className={`relative z-[1] max-h-full overflow-y-auto no-scrollbar font-editorial font-semibold leading-[1.15] [&>textarea]:text-center ${goalTextSize} ${
+                                  isNight && !inLine ? 'text-[#faf6ed]' : 'text-[#231942]'
+                                }`}
+                              />
+                            ) : isUnwritten ? (
+                              <button
+                                type="button"
+                                aria-label={`Write goal ${idx + 1}`}
+                                className={`relative z-[1] mx-auto rounded font-editorial font-medium leading-[1.2] text-balance ${goalTextSize} ${
+                                  isNight ? 'text-[#c8c0dc]' : 'text-[#5a5075]'
+                                }`}
+                              >
+                                What do you want in {year}?
+                              </button>
+                            ) : (
+                              <span
+                                className={`relative z-[1] font-editorial font-semibold leading-[1.15] text-balance ${
+                                  status === 'pending' ? 'line-clamp-4' : 'line-clamp-3 mt-auto'
+                                } ${goalTextSize} ${
+                                  isNight && !inLine ? 'text-[#faf6ed]' : 'text-[#231942]'
+                                }`}
+                              >
+                                {tile.label}
+                              </span>
+                            )}
                           </div>
                         )}
 
@@ -913,7 +948,7 @@ export function BingoView({
                               type="button"
                               onClick={() => setTileStatus(tile, idx, 'done')}
                               aria-pressed={status === 'done'}
-                              aria-label={`Mark ${tile.label} done`}
+                              aria-label={`Mark ${name} done`}
                               className={`flex-1 min-h-[36px] sm:min-h-[32px] rounded-md text-xs font-bold border border-[#231942] inline-flex items-center justify-center gap-0.5 transition-colors ${
                                 status === 'done'
                                   ? 'bg-[#46a87e] text-[#14201b]'
@@ -927,7 +962,7 @@ export function BingoView({
                               type="button"
                               onClick={() => setTileStatus(tile, idx, 'missed')}
                               aria-pressed={status === 'missed'}
-                              aria-label={`Mark ${tile.label} did not do`}
+                              aria-label={`Mark ${name} did not do`}
                               className={`flex-1 min-h-[36px] sm:min-h-[32px] rounded-md text-xs font-bold border border-[#231942] inline-flex items-center justify-center gap-0.5 transition-colors ${
                                 status === 'missed'
                                   ? 'bg-coral-deep text-white'
@@ -944,7 +979,7 @@ export function BingoView({
                               <button
                                 type="button"
                                 onClick={() => triggerUploadFor(tile.id)}
-                                aria-label={`Add photo to ${tile.label}`}
+                                aria-label={`Add photo to ${name}`}
                                 title="Add/swap photo"
                                 className={`min-w-6 min-[400px]:min-w-7 min-h-[36px] sm:min-h-[32px] rounded-md inline-flex items-center justify-center transition-colors ${
                                   isNight && !inLine
@@ -954,6 +989,23 @@ export function BingoView({
                               >
                                 <ImagePlus className="w-3.5 h-3.5" />
                               </button>
+                              {ideaId === tile.id && !imgUrl && GOAL_IDEAS.includes(tile.label) && (
+                                <button
+                                  type="button"
+                                  // Takes over from the Idea button, which is gone once the square is filled
+                                  autoFocus
+                                  onClick={() => suggestIdea(idx, tile)}
+                                  aria-label={`Try another idea for goal ${idx + 1}`}
+                                  title="Another idea"
+                                  className={`min-w-6 min-[400px]:min-w-7 min-h-[36px] sm:min-h-[32px] rounded-md inline-flex items-center justify-center transition-colors ${
+                                    isNight && !inLine
+                                      ? 'text-[#ffd166] hover:bg-white/15'
+                                      : 'text-[#231942] hover:bg-[#ffd166]'
+                                  }`}
+                                >
+                                  <Shuffle className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                               {imgUrl && (
                                 <button
                                   type="button"
@@ -962,7 +1014,7 @@ export function BingoView({
                                     setFramingId(tile.id);
                                   }}
                                   data-reframe={tile.id}
-                                  aria-label={`Reposition photo in ${tile.label}`}
+                                  aria-label={`Reposition photo in ${name}`}
                                   title="Drag to frame photo"
                                   className={`min-w-6 min-[400px]:min-w-7 min-h-[36px] sm:min-h-[32px] rounded-md inline-flex items-center justify-center transition-colors ${
                                     isNight && !inLine
@@ -975,30 +1027,46 @@ export function BingoView({
                               )}
                             </div>
 
-                            <button
-                              type="button"
-                              onClick={() => setTileStatus(tile, idx, 'done')}
-                              aria-pressed={status === 'done'}
-                              aria-label={status === 'done' ? `Unstamp ${tile.label}` : `Stamp ${tile.label} complete`}
-                              title={status === 'done' ? 'Clear Done' : 'Mark Done'}
-                              className={`min-h-[34px] sm:min-h-[30px] px-1.5 min-[400px]:px-2 rounded-md text-xs font-bold border transition-colors ${
-                                status === 'done'
-                                  ? 'bg-[#46a87e] text-[#14201b] border-[#231942]'
-                                  : status === 'missed'
-                                    ? 'bg-coral-deep text-white border-[#231942]'
-                                    : isNight && !inLine
-                                      ? 'bg-[#2c254d] text-[#faf6ed] border-[#ffd166]/45 hover:bg-[#ffd166] hover:text-[#1b1730]'
-                                      : 'bg-[#f8f6f0] text-[#231942] border-[#231942] hover:bg-[#ffd166]'
-                              }`}
-                            >
-                              {status === 'done' ? 'Done' : status === 'missed' ? 'No' : 'Done?'}
-                            </button>
+                            {isUnwritten ? (
+                              <button
+                                type="button"
+                                onClick={() => suggestIdea(idx, tile)}
+                                aria-label={`Suggest an idea for goal ${idx + 1}`}
+                                className={`min-h-[34px] sm:min-h-[30px] px-1.5 min-[400px]:px-2 rounded-md text-xs font-bold inline-flex items-center gap-1 transition-colors ${
+                                  isNight
+                                    ? 'text-[#ffd166] hover:bg-white/15'
+                                    : 'text-[#231942] hover:bg-[#ffd166]'
+                                }`}
+                              >
+                                <Sparkles className="w-3.5 h-3.5" />
+                                <span>Idea</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setTileStatus(tile, idx, 'done')}
+                                aria-pressed={status === 'done'}
+                                aria-label={status === 'done' ? `Unstamp ${name}` : `Stamp ${name} complete`}
+                                title={status === 'done' ? 'Clear Done' : 'Mark Done'}
+                                className={`min-h-[34px] sm:min-h-[30px] px-1.5 min-[400px]:px-2 rounded-md text-xs font-bold border transition-colors ${
+                                  status === 'done'
+                                    ? 'bg-[#46a87e] text-[#14201b] border-[#231942]'
+                                    : status === 'missed'
+                                      ? 'bg-coral-deep text-white border-[#231942]'
+                                      : isNight && !inLine
+                                        ? 'bg-[#2c254d] text-[#faf6ed] border-[#ffd166]/45 hover:bg-[#ffd166] hover:text-[#1b1730]'
+                                        : 'bg-[#f8f6f0] text-[#231942] border-[#231942] hover:bg-[#ffd166]'
+                                }`}
+                              >
+                                {status === 'done' ? 'Done' : status === 'missed' ? 'No' : 'Done?'}
+                              </button>
+                            )}
 
                             <button
                               type="button"
                               data-flip={`front:${tile.id}`}
                               onClick={() => toggleFlip(tile.id, panX)}
-                              aria-label={`Flip ${tile.label}`}
+                              aria-label={`Flip ${name}`}
                               title="Flip to see note & tags"
                               className={`min-w-6 min-[400px]:min-w-7 min-h-[36px] sm:min-h-[32px] rounded-md inline-flex items-center justify-center transition-colors ${
                                 isNight && !inLine
@@ -1043,7 +1111,7 @@ export function BingoView({
                             type="button"
                             data-flip={`back:${tile.id}`}
                             onClick={() => toggleFlip(tile.id, panX)}
-                            aria-label={`Flip back ${tile.label}`}
+                            aria-label={`Flip back ${name}`}
                             className="w-7 h-7 rounded-full hover:bg-black/10 inline-flex items-center justify-center"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />

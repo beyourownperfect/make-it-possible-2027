@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './styles/tokens.css';
 import './styles/index.css';
 import { App } from './app/App';
+import { enableOffline } from './services/offline';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
 const rootEl = document.getElementById('root');
@@ -15,3 +16,4 @@ createRoot(rootEl).render(
     </ErrorBoundary>
   </StrictMode>,
 );
+enableOffline();

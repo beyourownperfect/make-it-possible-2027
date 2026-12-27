@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type BoardState, TEXT_LIMITS, createStarterBoard } from '../board';
+import savedByV1 from './board-v1.0.fixture.json';
 import { repairBoard, repairSnapshot } from '../repair';
 
 function damaged(change: (board: Record<string, any>) => void): unknown { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -59,6 +60,13 @@ describe('repairBoard', () => {
 
   it('translates edition names from early versions', () => {
     expect(repairBoard(damaged((b) => (b.surface = 'midnight')))?.board.surface).toBe('night');
+  });
+
+  it('opens a board from version 1.0 with everything in it, as a light board', () => {
+    const result = repairBoard(savedByV1);
+    expect(savedByV1.surface).toBe('butter');
+    expect(savedByV1.items.length).toBeGreaterThan(0);
+    expect(result).toEqual({ board: { ...savedByV1, surface: 'newsprint' }, repaired: false });
   });
 
   it('gives up only when there is no board at all', () => {
